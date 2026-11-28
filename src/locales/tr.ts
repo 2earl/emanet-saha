@@ -381,5 +381,11 @@ export const tr: Catalog = {
     'The rules': 'Kurallar',
     'Your email address': 'E-posta adresiniz',
     'Send your application': 'Başvurunuzu gönderin',
+    'Choose one and it is yours for a limited time. You earn the amount shown when it reaches a custodian car park.':
+      'Bir araç seçin, sınırlı bir süre sizindir. Araç yediemine ulaşınca gösterilen tutarı kazanırsınız.',
+    'The vehicles you are looking for now, and what happened to the ones before.':
+      'Şu an aradığınız araçlar ve öncekilere ne olduğu.',
+    'Your account': 'Hesabınız',
+    More: 'Diğer',
   },
 };

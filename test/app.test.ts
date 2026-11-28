@@ -199,6 +199,34 @@ describe('joining', () => {
   });
 });
 
+describe('home', () => {
+  it('opens on the agent’s day: numbers, work now, vehicles near them, account and payments', async () => {
+    const cookie = await signIn('active-1');
+    expect((await request('/', { headers: { Cookie: cookie } })).headers.get('Location')).toBe(
+      '/home',
+    );
+    const empty = await (await request('/home', { headers: { Cookie: cookie } })).text();
+    expect(empty).toContain('Hello,');
+    expect(empty).toContain('Looking for');
+    expect(empty).toContain('You aren’t looking for a vehicle now.');
+    expect(empty).toContain('Vehicles in İzmir');
+    expect(empty).toContain('Your account');
+    // The sections: a rail on a laptop, tabs on a phone, both with Home.
+    expect(empty).toContain('class="tabbar"');
+    expect(empty).toMatch(/href="\/home" aria-current="page"/);
+    await claimed(cookie);
+    const busy = await (await request('/home', { headers: { Cookie: cookie } })).text();
+    expect(busy).toContain('Your work now');
+    expect(busy).toContain('35 KL 789');
+    expect(busy).toContain('Nearest deadline');
+    // Applicants have no Home yet.
+    const applicant = await signIn('new-1');
+    expect(
+      (await request('/home', { headers: { Cookie: applicant } })).headers.get('Location'),
+    ).toBe('/apply');
+  });
+});
+
 describe('finding a vehicle', () => {
   it('lists vehicles in the agent’s city and claims one', async () => {
     const cookie = await signIn('active-1');

@@ -1,4 +1,4 @@
-import { stat, stats } from './dash';
+import { card, facts, pageHead, split, stat, stats } from './dash';
 import { PROVINCES } from './provinces';
 import type {
   Acceptance,
@@ -56,7 +56,7 @@ const MARK =
   '<path fill="#ED1C24" d="M50 7 66 23 50 39 34 23Z"/>' +
   '</svg>';
 
-export type Section = 'hunts' | 'claims' | 'earnings' | 'account' | 'support';
+export type Section = 'home' | 'hunts' | 'claims' | 'earnings' | 'account' | 'support' | 'requests';
 
 export interface Nav {
   signedIn: boolean;
@@ -68,6 +68,9 @@ export interface Nav {
   quiet?: boolean;
   /** Support messages 2earl answered; shown on every page except the support pages. */
   answers?: number;
+  /** Who is signed in, for the rail: their name and city. */
+  name?: string | null;
+  city?: string | null;
 }
 
 export function plate(value: string | null, size: '' | 'large' = ''): string {
@@ -93,21 +96,71 @@ export const clock = (unix: number) =>
     }),
   )}</time>`;
 
+const SECTION_NAME: Record<Section, [string, string]> = {
+  home: ['Home', 'Ana sayfa'],
+  hunts: ['Vehicles', 'Araçlar'],
+  claims: ['My work', 'İşlerim'],
+  earnings: ['Earnings', 'Kazançlar'],
+  support: ['Help', 'Yardım'],
+  requests: ['Requests', 'Talepler'],
+  account: ['Account', 'Hesap'],
+};
+
+/**
+ * Every page (2earl dashboard layout, the field app's form of it): on a laptop the sections in a
+ * rail on the left and a top bar; on a phone an app bar with Help and Account, and the five tabs
+ * under the thumb.
+ */
 function layout(title: string, nav: Nav, body: string, options: { script?: boolean } = {}): string {
-  const link = (key: Section, href: string, label: string, glyph: IconName) =>
-    `<a href="${href}"${nav.current === key ? ' aria-current="page"' : ''}>${icon(glyph)}<span>${label}</span></a>`;
-  const sections = nav.active
+  const name = (key: Section) => esc(L(...SECTION_NAME[key]));
+  const count = (n: number | undefined) =>
+    n ? ` <span class="count" translate="no">${String(n)}</span>` : '';
+  const link = (key: Section, href: string, glyph: IconName, extra = '') =>
+    `<a href="${href}"${nav.current === key ? ' aria-current="page"' : ''} translate="no">${icon(glyph)}<span>${name(key)}</span>${extra}</a>`;
+  const group = (en: string, tr: string) =>
+    `<span class="group" translate="no">${esc(L(en, tr))}</span>`;
+  const rail = nav.active
     ? `<nav aria-label="Sections">
-        ${link('hunts', '/hunts', 'Vehicles', 'car')}
-        ${link('claims', '/claims', 'My work', 'reviews')}
-        ${link('earnings', '/earnings', 'Earnings', 'wallet')}
-        ${link('support', '/support', 'Help', 'mail')}
-        ${link('account', '/account', 'Account', 'user')}
+        ${group('Work', 'İş')}
+        ${link('home', '/home', 'home')}
+        ${link('hunts', '/hunts', 'car')}
+        ${link('claims', '/claims', 'reviews')}
+        ${group('Money', 'Para')}
+        ${link('earnings', '/earnings', 'wallet')}
+        ${group('You', 'Siz')}
+        ${link('support', '/support', 'mail', count(nav.answers))}
+        ${nav.requests ? link('requests', '/requests', 'info', count(nav.requests)) : ''}
+        ${link('account', '/account', 'user')}
       </nav>`
     : '';
-  const who = nav.signedIn
-    ? `<div class="who"><form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`
-    : `<div class="who"><a class="button" href="/signin">Sign in</a></div>`;
+  const account = nav.signedIn
+    ? `<div class="account">${nav.name ? `<span><span class="who-name" translate="no">${esc(nav.name)}</span>${nav.city ? `<span class="who-role" translate="no">${esc(nav.city)}</span>` : ''}</span>` : ''}
+        <form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`
+    : `<div class="account"><a class="button" href="/signin">Sign in</a></div>`;
+  // On a phone: Help and Account as icons in the app bar, the sections as tabs at the bottom.
+  const appTools = nav.active
+    ? `<div class="app-tools" translate="no">
+        <a class="icon-link" href="/support" translate="no"${nav.current === 'support' ? ' aria-current="page"' : ''} aria-label="${attr(L('Help', 'Yardım'))}">${icon('mail')}${nav.answers ? `<span class="dot">${String(nav.answers)}</span>` : ''}</a>
+        <a class="icon-link" href="/account" translate="no" aria-label="${attr(L('Account', 'Hesap'))}">${icon('user')}</a>
+      </div>`
+    : nav.signedIn
+      ? `<form class="app-tools" method="post" action="/signout"><button class="link" type="submit">Sign out</button></form>`
+      : '';
+  const tabbar = nav.active
+    ? `<nav class="tabbar" aria-label="Sections">
+        ${link('home', '/home', 'home')}
+        ${link('hunts', '/hunts', 'car')}
+        ${link('claims', '/claims', 'reviews')}
+        ${link('earnings', '/earnings', 'wallet')}
+        ${link('account', '/account', 'user')}
+      </nav>`
+    : '';
+  const where = nav.current
+    ? `<p class="where" translate="no">${nav.current === 'home' ? '' : `<a href="/home">${name('home')}</a> / `}<strong>${name(nav.current)}</strong></p>`
+    : '';
+  const topbar = nav.active
+    ? `<div class="topbar">${where}<div class="tools">${nav.current === 'hunts' ? '' : `<a class="button" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a>`}</div></div>`
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -121,13 +174,15 @@ function layout(title: string, nav: Nav, body: string, options: { script?: boole
 <link rel="manifest" href="/manifest.webmanifest">
 ${options.script ? '<script src="/app.js" defer></script>' : ''}
 </head>
-<body>
+<body class="shell saha${nav.active ? ' has-tabs' : ''}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="bar">
+<header class="rail">
   <a class="brand" href="/">${MARK}<span translate="no">Emanet Saha</span></a>
-  ${who}
-  ${sections}
+  ${appTools}
+  <div class="menu-body">${rail}${account}</div>
 </header>
+<div class="frame">
+${topbar}
 <main id="main">
 ${
   nav.requests && !nav.quiet
@@ -146,6 +201,8 @@ ${body}
   <span><a href="/terms">Rules for agents</a> · <a href="/agreement" translate="no">${esc(L('Agreement', 'Sözleşme'))}</a> · ${nav.signedIn ? `<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a> · <a href="/privacy" translate="no">${esc(L('My data', 'Verilerim'))}</a> · ` : ''}<a href="https://emanet.dev/gizlilik">Privacy notice</a> · <a href="https://emanet.dev/kullanim-sartlari">Terms of use</a> · <a href="mailto:iletisim@emanet.dev">Contact</a></span>
   ${languageSwitcher()}
 </footer>
+</div>
+${tabbar}
 </body>
 </html>`;
 }
@@ -746,11 +803,11 @@ export function hunts(
   return layout(
     'Vehicles',
     { ...nav, current: 'hunts' },
-    `${notice(noticeText)}<h1>Vehicles to find</h1>
+    `${notice(noticeText)}${pageHead({ title: 'Vehicles to find', lede: 'Choose one and it is yours for a limited time. You earn the amount shown when it reaches a custodian car park.' })}
      ${profile.open_claims > 0 ? `<p class="panel" translate="no">${esc(L(profile.open_claims === 1 ? 'You are looking for one vehicle.' : `You are looking for ${String(profile.open_claims)} vehicles.`, profile.open_claims === 1 ? 'Bir aracı arıyorsunuz.' : `${String(profile.open_claims)} aracı arıyorsunuz.`))} <a href="/claims">${esc(L('Go to My work', 'İşlerime git'))}</a></p>` : ''}
      ${error(errorText)}
      ${placePicker(place, profile.city ?? '')}
-     ${guide || '<p class="hint">You earn the amount shown when the vehicle reaches a custodian car park. When you choose a vehicle, you see where to look for a limited time; nobody else can take it then.</p>'}
+     ${guide}
      ${cards}`,
     { script: true },
   );
@@ -1002,8 +1059,16 @@ export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now
   return layout(
     'My work',
     { ...nav, current: 'claims' },
-    `${notice(noticeText)}<h1>My work</h1>
-     ${list.length === 0 ? `<div class="panel empty">${scene('plate')}<p>Nothing yet. <a href="/hunts">Find a vehicle</a>.</p></div>` : `<ul class="cards">${list.map(row).join('')}</ul>`}`,
+    `${notice(noticeText)}${pageHead({ title: 'My work', lede: 'The vehicles you are looking for now, and what happened to the ones before.' })}
+     ${
+       list.length === 0
+         ? `<div class="panel empty">${scene('plate')}<p>Nothing yet. <a href="/hunts">Find a vehicle</a>.</p></div>`
+         : (() => {
+             const now = list.filter((c) => c.closed_at === null);
+             const before = list.filter((c) => c.closed_at !== null);
+             return `${now.length ? `<h2 class="section-title" translate="no">${esc(L('Now', 'Şimdi'))} <span class="count">${String(now.length)}</span></h2><ul class="cards">${now.map(row).join('')}</ul>` : ''}${before.length ? `<h2 class="section-title" translate="no">${esc(L('Earlier', 'Önceki'))} <span class="count">${String(before.length)}</span></h2><ul class="cards">${before.map(row).join('')}</ul>` : ''}`;
+           })()
+     }`,
   );
 }
 
@@ -1022,7 +1087,14 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
   return layout(
     'Earnings',
     { ...nav, current: 'earnings' },
-    `<h1>Earnings</h1>
+    `${pageHead({
+      title: 'Earnings',
+      ...(e.payouts.length
+        ? {
+            actions: `<a class="button secondary" href="/earnings.csv" translate="no">${icon('download')}<span>${esc(L('Download all (CSV)', 'Tümünü indir (CSV)'))}</span></a>`,
+          }
+        : {}),
+    })}
      ${stats([
        stat({
          label: 'On its way',
@@ -1041,7 +1113,7 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
      ${
        e.payouts.length === 0
          ? `<div class="panel empty">${scene('inbox')}<p>No payments yet.</p></div>${steps}`
-         : `<p class="actions"><a class="button secondary" href="/earnings.csv" translate="no">${icon('download')} ${esc(L('Download all (CSV)', 'Tümünü indir (CSV)'))}</a></p>
+         : `<h2 class="section-title" translate="no">${esc(L('Payments', 'Ödemeler'))} <span class="count">${String(e.payouts.length)}</span></h2>
             <ul class="cards payments">${e.payouts
               .map(
                 (p) => `<li class="card">
@@ -1151,9 +1223,16 @@ export function supportList(nav: Nav, list: Ticket[], noticeText: string | null)
   return layout(
     'Support',
     { ...nav, current: 'support' },
-    `${notice(noticeText)}<div translate="no"><h1>${esc(L('Support', 'Destek'))}</h1>
-     <p class="lede">${esc(L('Ask 2earl about a payment, a vehicle or your account. We answer here and send you an email to say so.', '2earl’e bir ödeme, araç ya da hesabınızla ilgili soru sorun. Yanıtı burada veririz ve e-postayla haber veririz.'))}</p>
-     <p><a class="button" href="/support/new">${icon('plus')} ${esc(L('New message', 'Yeni mesaj'))}</a></p></div>
+    `${notice(noticeText)}<div translate="no">${pageHead({
+      title: esc(L('Help', 'Yardım')),
+      lede: esc(
+        L(
+          'Ask 2earl about a payment, a vehicle or your account. We answer here and send you an email to say so.',
+          '2earl’e bir ödeme, araç ya da hesabınızla ilgili soru sorun. Yanıtı burada veririz ve e-postayla haber veririz.',
+        ),
+      ),
+      actions: `<a class="button" href="/support/new">${icon('plus')}<span>${esc(L('New message', 'Yeni mesaj'))}</span></a>`,
+    })}</div>
      ${list.length === 0 ? `<div class="panel empty" translate="no">${scene('inbox')}<p>${esc(L('No messages yet.', 'Henüz mesaj yok.'))}</p></div>` : `<ul class="cards">${list.map(row).join('')}</ul>`}
      <p class="hint" translate="no">${esc(L('Never write your password or a code in a message. For something urgent about a vehicle you hold, call the police first.', 'Mesaja parola ya da kod yazmayın. Elinizdeki bir araçla ilgili acil bir durumda önce polisi arayın.'))}</p>`,
   );
@@ -1302,21 +1381,36 @@ export function account(
   return layout(
     'Account',
     { ...nav, current: 'account' },
-    `${notice(noticeText)}<h1>Your details</h1>
-     <div class="panel"><dl class="facts">
-       <dt>Status</dt><dd>${STATUS_TEXT[profile.status]}</dd>
-       <dt>Email</dt><dd>${profile.email ? data(profile.email) : '—'}</dd>
-       <dt>IBAN</dt><dd>${profile.iban_verified ? 'Checked' : 'Not checked yet'}</dd>
-       <dt>Strikes</dt><dd translate="no">${String(profile.strikes)}</dd>
-     </dl></div>
-     ${error(errorText)}
-     <form method="post" action="/account" class="stack">
-       ${markField(profileFields(values, locked), field)}
-       ${locked ? '<p class="hint">Your name, city and tax details were checked; to change them, contact 2earl. A new IBAN has to be checked again before you are paid.</p>' : ''}
-       <div><button type="submit">Save</button></div>
-     </form>
-     <p translate="no"><a href="/privacy">${esc(L('My data', 'Verilerim'))}</a>: ${esc(L('what Emanet holds about you, and asking for it to be erased.', 'Emanet’in hakkınızda tuttukları ve silinmesini isteme.'))}</p>
-     <p><a href="https://login.2earl.com/account">Your 2earl account</a>: sign-in, your data, deleting your account.</p>`,
+    `${notice(noticeText)}${pageHead({ title: 'Your details' })}
+     ${split(
+       `${error(errorText)}
+        <form method="post" action="/account" class="stack">
+          ${markField(profileFields(values, locked), field)}
+          ${locked ? '<p class="hint">Your name, city and tax details were checked; to change them, contact 2earl. A new IBAN has to be checked again before you are paid.</p>' : ''}
+          <div><button type="submit">Save</button></div>
+        </form>`,
+       `${card({
+         title: 'Your account',
+         body: `<dl class="facts">
+           <dt>Status</dt><dd>${STATUS_TEXT[profile.status]}</dd>
+           <dt>Email</dt><dd>${profile.email ? data(profile.email) : '—'}</dd>
+           <dt>IBAN</dt><dd>${profile.iban_verified ? 'Checked' : 'Not checked yet'}</dd>
+           <dt>Strikes</dt><dd translate="no">${String(profile.strikes)}</dd>
+         </dl>`,
+       })}
+       ${card({
+         title: 'More',
+         flush: true,
+         body: `<ul class="rows" translate="no">
+           <li><a class="row-link" href="/support"><span class="row-icon">${icon('mail')}</span><span class="row-text"><strong>${esc(L('Help', 'Yardım'))}</strong><span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></span></a></li>
+           <li><a class="row-link" href="/privacy"><span class="row-icon">${icon('lock')}</span><span class="row-text"><strong>${esc(L('My data', 'Verilerim'))}</strong><span>${esc(L('What Emanet holds about you; erasure', 'Emanet’in hakkınızda tuttukları; silme'))}</span></span></a></li>
+           <li><a class="row-link" href="/agreement"><span class="row-icon">${icon('file')}</span><span class="row-text"><strong>${esc(L('Agreement', 'Sözleşme'))}</strong><span>${esc(L('What you agreed to', 'Kabul ettikleriniz'))}</span></span></a></li>
+           <li><a class="row-link" href="https://login.2earl.com/account"><span class="row-icon">${icon('key')}</span><span class="row-text"><strong>${esc(L('Your 2earl account', '2earl hesabınız'))}</strong><span>${esc(L('Sign-in, deleting your account', 'Giriş, hesabı silme'))}</span></span></a></li>
+         </ul>
+         <div class="card-foot"><form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`,
+       })}`,
+       true,
+     )}`,
   );
 }
 
@@ -1530,5 +1624,166 @@ export function myData(
        ${r?.status === 'open' ? '' : form}
        <p class="hint">${esc(L('To correct a detail, use your account page. For any other request under KVKK art. 11, write to iletisim@emanet.dev.', 'Bir bilgiyi düzeltmek için hesap sayfanızı kullanın. KVKK m.11 kapsamındaki diğer talepleriniz için iletisim@emanet.dev adresine yazın.'))}</p>
      </div>`,
+  );
+}
+
+// ---- Home: the agent's day at a glance -------------------------------------------------------------
+
+export interface HomeData {
+  claims: MyClaim[];
+  earnings: Earnings | null;
+  /** Places with vehicles open to the agent; null before core offers them. */
+  areas: HuntArea[] | null;
+}
+
+/** Where an open claim stands, in the words of its step bar. */
+function claimStep(c: MyClaim): string {
+  if (c.state === 'searching') return L('Look', 'Ara');
+  return c.under_review
+    ? L('2earl checks', '2earl kontrol eder')
+    : L('Upload the documents', 'Belgeleri yükleyin');
+}
+
+export function agentHome(
+  nav: Nav,
+  profile: AgentProfile,
+  d: HomeData,
+  now: number,
+  noticeText: string | null,
+): string {
+  const open = d.claims
+    .filter((c) => c.closed_at === null)
+    .sort((a, b) => a.expires_at - b.expires_at);
+  const first = (profile.legal_name ?? '').split(' ')[0] ?? '';
+  const nearest = open[0];
+  const hoursLeft = nearest ? Math.max(0, (nearest.expires_at - now) / 3600) : null;
+  const work = card({
+    title: esc(L('Your work now', 'Şu anki işiniz')),
+    ...(open.length ? { count: String(open.length) } : {}),
+    flush: true,
+    body: open.length
+      ? `<ul class="rows">${open
+          .map(
+            (c) => `<li><a class="row-link" href="/claims/${attr(c.id)}">
+              ${plate(c.plate)}
+              <span class="row-text"><strong>${data([c.make, c.model].filter(Boolean).join(' '))}</strong><span translate="no">${esc(claimStep(c))}</span></span>
+              <span class="row-end"><span class="status ${c.expires_at - now < 3 * 3600 ? 'expired' : 'active'}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></span>
+            </a></li>`,
+          )
+          .join('')}</ul>`
+      : `<div class="panel empty">${scene('road')}<p translate="no">${esc(L('You aren’t looking for a vehicle now. Choose one near you.', 'Şu an bir araç aramıyorsunuz. Yakınınızdan birini seçin.'))}</p><p><a class="button" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a></p></div>`,
+  });
+  const city = profile.city;
+  const mine = d.areas && city ? d.areas.filter((a) => a.city === city) : [];
+  const elsewhere = d.areas
+    ? d.areas.filter((a) => a.city !== city).reduce((sum, a) => sum + a.vehicles, 0)
+    : 0;
+  const near =
+    d.areas === null
+      ? ''
+      : card({
+          title: esc(
+            city
+              ? L(`Vehicles in ${city}`, `${city} içindeki araçlar`)
+              : L('Vehicles to find', 'Aranacak araçlar'),
+          ),
+          ...(mine.length ? { count: String(mine.reduce((sum, a) => sum + a.vehicles, 0)) } : {}),
+          flush: true,
+          body: mine.length
+            ? `<ul class="rows">${mine
+                .slice(0, 6)
+                .map(
+                  (a) =>
+                    `<li><a class="row-link" href="/hunts?${attr(new URLSearchParams({ city: a.city, district: a.district }).toString())}"><span class="row-icon">${icon('pin')}</span><span class="row-text"><strong translate="no">${esc(a.district)}</strong></span><span class="row-end"><span class="num" translate="no">${String(a.vehicles)}</span></span></a></li>`,
+                )
+                .join('')}</ul>`
+            : `<p translate="no">${esc(L('Nothing to look for in your city right now.', 'Şu anda şehrinizde aranacak araç yok.'))}</p>`,
+          foot: `<span translate="no">${esc(elsewhere ? L(`${String(elsewhere)} more in other cities`, `Diğer şehirlerde ${String(elsewhere)} araç daha`) : L('None in other cities', 'Diğer şehirlerde yok'))}</span><a class="button secondary" href="/hunts" translate="no">${esc(L('All vehicles', 'Tüm araçlar'))}</a>`,
+        });
+  const payments = d.earnings
+    ? card({
+        title: esc(L('Recent payments', 'Son ödemeler')),
+        flush: true,
+        body: d.earnings.payouts.length
+          ? `<ul class="rows">${d.earnings.payouts
+              .slice(0, 3)
+              .map(
+                (p) =>
+                  `<li><a class="row-link" href="/earnings/${attr(p.id)}">${plate(p.plate)}<span class="row-text"><span>${PAYOUT_TEXT[p.status] ?? data(p.status)}</span></span><span class="row-end">${lira(p.net_kurus)}</span></a></li>`,
+              )
+              .join('')}</ul>`
+          : `<p translate="no">${esc(L('No payments yet. You are paid once a vehicle you found is in custody and the creditor has paid.', 'Henüz ödeme yok. Bulduğunuz araç yedieminde olup alacaklı ödeyince ödemeniz yapılır.'))}</p>`,
+        foot: `<a href="/earnings" translate="no">${esc(L('All earnings', 'Tüm kazançlar'))}</a>`,
+      })
+    : '';
+  const accountCard = card({
+    title: esc(L('Your account', 'Hesabınız')),
+    body: `${facts([
+      [
+        esc(L('Status', 'Durum')),
+        `<span class="status active" translate="no">${esc(L('Active', 'Etkin'))}</span>`,
+      ],
+      [
+        'IBAN',
+        profile.iban_verified
+          ? `<span translate="no">${esc(L('Checked', 'Doğrulandı'))}</span>`
+          : `<span class="status pending" translate="no">${esc(L('Not checked yet', 'Henüz doğrulanmadı'))}</span>`,
+      ],
+      [esc(L('Strikes', 'Uyarılar')), `<span translate="no">${String(profile.strikes)}</span>`],
+    ])}
+    <p><a href="/account" translate="no">${esc(L('Your details', 'Bilgileriniz'))}</a> · <a href="/terms">Rules for agents</a></p>`,
+  });
+  const help = card({
+    title: esc(L('Questions?', 'Sorunuz mu var?')),
+    body: `<p translate="no">${esc(L('Write to 2earl about a payment, a vehicle or your account. The answer comes here and by email.', 'Bir ödeme, araç ya da hesabınız hakkında 2earl’e yazın. Yanıt burada görünür, e-postayla da bildirilir.'))}</p>
+      <p><a class="button secondary" href="/support/new" translate="no">${icon('mail')}<span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></a></p>`,
+  });
+  return layout(
+    'Home',
+    { ...nav, current: 'home' },
+    `${notice(noticeText)}
+     <div translate="no">${pageHead({
+       title: esc(first ? L(`Hello, ${first}`, `Merhaba ${first}`) : L('Hello', 'Merhaba')),
+       meta: esc([L('Active agent', 'Etkin görevli'), city ?? ''].filter(Boolean).join(' · ')),
+     })}</div>
+     <div translate="no">${stats([
+       stat({
+         label: esc(L('Looking for', 'Aradığınız')),
+         value: String(open.length),
+         tone: open.length ? 'info' : 'quiet',
+         note: esc(open.length === 1 ? L('vehicle', 'araç') : L('vehicles', 'araç')),
+         href: '/claims',
+         icon: icon('car'),
+       }),
+       stat({
+         label: esc(L('Nearest deadline', 'En yakın süre')),
+         value:
+           hoursLeft === null
+             ? '—'
+             : esc(
+                 hoursLeft < 1
+                   ? L('<1 h', '<1 sa')
+                   : `${String(Math.floor(hoursLeft))} ${L('h', 'sa')}`,
+               ),
+         tone: hoursLeft === null ? 'quiet' : hoursLeft < 3 ? 'alert' : 'wait',
+         ...(nearest ? { note: plate(nearest.plate), href: `/claims/${attr(nearest.id)}` } : {}),
+         icon: icon('clock'),
+       }),
+       stat({
+         label: esc(L('On its way', 'Yolda')),
+         value: d.earnings ? lira(d.earnings.pending_kurus) : '—',
+         tone: d.earnings && d.earnings.pending_kurus > 0 ? 'wait' : 'quiet',
+         href: '/earnings',
+         icon: icon('wallet'),
+       }),
+       stat({
+         label: esc(L('Paid so far', 'Şimdiye kadar ödenen')),
+         value: d.earnings ? lira(d.earnings.paid_kurus) : '—',
+         tone: d.earnings && d.earnings.paid_kurus > 0 ? 'good' : 'quiet',
+         href: '/earnings',
+         icon: icon('check'),
+       }),
+     ])}</div>
+     ${split(`${work}${near}`, `${accountCard}${payments}${help}`)}`,
   );
 }

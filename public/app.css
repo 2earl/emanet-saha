@@ -4694,3 +4694,132 @@ form.rate button[aria-pressed='true'] {
   border-color: var(--fg);
   background: var(--surface-2);
 }
+
+/* ---- Emanet Saha's shell: on a laptop the 2earl rail; on a phone an app bar and tabs under the thumb ---- */
+
+.saha .rail .app-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.saha .rail .app-tools form {
+  margin: 0;
+}
+
+.saha .icon-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: var(--radius-md);
+  color: var(--fg);
+}
+
+.saha .icon-link:hover {
+  background: var(--surface-2);
+}
+
+.saha .icon-link svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.saha .icon-link .dot {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--action);
+  color: var(--action-fg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.saha .tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: flex;
+  justify-content: space-around;
+  padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.saha .tabbar a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.saha .tabbar a svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.saha .tabbar a[aria-current='page'] {
+  color: var(--link);
+}
+
+body.saha.has-tabs {
+  padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 63.99rem) {
+  .saha .topbar {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .saha .rail .app-tools,
+  .saha .tabbar {
+    display: none;
+  }
+
+  body.saha.has-tabs {
+    padding-bottom: 0;
+  }
+}
+
+/* A row's plate keeps its size. */
+.rows .plate {
+  flex: none;
+}
+
+/* A dashboard card owns its own padding: its head and body bring it. */
+section.card {
+  padding: 0;
+}
+
+h2.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.saha .icon-link[aria-current] {
+  background: var(--brand-tint);
+  color: var(--link);
+}
