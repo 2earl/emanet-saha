@@ -151,6 +151,28 @@ const EVIDENCE_KINDS: EvidenceKind[] = [
 const homeFor = (agent: AgentProfile) =>
   agent.status === 'active' ? '/home' : agent.status === 'applied' ? '/apply' : '/status';
 
+/**
+ * The only paths anyone may open signed out: the start page (signed-in agents go through its own
+ * gate), signing in and out, the OAuth client's description, the legal texts, robots.txt and the
+ * static files.
+ */
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/signin',
+  '/callback',
+  '/signout',
+  '/oauth/client.json',
+  '/robots.txt',
+  '/agreement',
+  '/terms',
+  '/app.css',
+  '/app.js',
+  '/icon.svg',
+  '/manifest.webmanifest',
+]);
+export const isPublicPath = (path: string): boolean =>
+  PUBLIC_PATHS.has(path) || /^\/fonts\/[\w.-]+$/.test(path);
+
 export function createApp(now: () => number) {
   const app = new Hono<AppEnv>();
 
@@ -302,20 +324,11 @@ export function createApp(now: () => number) {
     await next();
     return undefined;
   };
-  for (const path of [
-    '/apply',
-    '/apply/*',
-    '/status',
-    '/account',
-    '/requests',
-    '/requests/*',
-    '/privacy',
-    '/privacy/*',
-    '/support',
-    '/support/*',
-  ]) {
-    app.use(path, signedIn);
-  }
+  // Every path needs a signed-in agent unless it is one of the few public ones: a page added
+  // later is closed by default, not open because nobody listed it.
+  app.use('*', async (c: AppContext, next) =>
+    isPublicPath(c.req.path) ? next() : signedIn(c, next),
+  );
   for (const path of [
     '/home',
     '/hunts',
@@ -326,7 +339,7 @@ export function createApp(now: () => number) {
     '/earnings/*',
     '/earnings.csv',
   ]) {
-    app.use(path, signedIn, activeOnly);
+    app.use(path, activeOnly);
   }
 
   // ---- Public ---------------------------------------------------------------------------------
