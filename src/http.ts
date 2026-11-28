@@ -77,14 +77,16 @@ export function safeReturnTo(value: string | undefined | null): string | null {
 }
 
 /**
- * Strict CSP: one script of our own (it fills in the device's location when the agent reports a
- * sighting), no framing, forms post only to this origin.
+ * Strict CSP: one script of our own, no framing, forms post only to this origin. blob: images are
+ * the preview of a photo the agent just chose (made on the phone, never fetched); connect-src
+ * lets the script read /provinces.json.
  */
 export const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self'",
+  "img-src 'self' blob:",
+  "connect-src 'self'",
   "font-src 'self'",
   "manifest-src 'self'",
   "form-action 'self' https://login.2earl.com",

@@ -23,15 +23,17 @@ import type {
   TicketThread,
   Ticket,
 } from './core';
-import { fileSize } from './attachments';
+import { fileSize, MAX_FILE_BYTES, MAX_FILES } from './attachments';
+import { MAX_DOCUMENT_BYTES, MAX_PHOTO_BYTES } from './evidence';
 import { currentLocale, languageSwitcher } from './i18n';
 import { icon, scene, type IconName } from './icons';
 
 /**
  * Server-rendered pages, for phones first. Every dynamic value goes through `esc`, and data
  * (plates, addresses, amounts) is marked translate="no" so the language engine leaves it alone.
- * The only script is /app.js: it fills in the location when an agent reports a sighting, names
- * chosen files, and shows a chosen city at once on the vehicle list.
+ * The only script is /app.js, on every page and never needed: searchable lists (2earl combobox),
+ * file pickers that show what was chosen, the location of a sighting, and the province the agent
+ * is in on the vehicle list.
  */
 
 export function esc(value: string): string {
@@ -111,7 +113,7 @@ const SECTION_NAME: Record<Section, [string, string]> = {
  * rail on the left and a top bar; on a phone an app bar with Help and Account, and the five tabs
  * under the thumb.
  */
-function layout(title: string, nav: Nav, body: string, options: { script?: boolean } = {}): string {
+function layout(title: string, nav: Nav, body: string): string {
   const name = (key: Section) => esc(L(...SECTION_NAME[key]));
   const count = (n: number | undefined) =>
     n ? ` <span class="count" translate="no">${String(n)}</span>` : '';
@@ -172,7 +174,7 @@ function layout(title: string, nav: Nav, body: string, options: { script?: boole
 <link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
-${options.script ? '<script src="/app.js" defer></script>' : ''}
+<script src="/app.js" defer></script>
 </head>
 <body class="shell saha${nav.active ? ' has-tabs' : ''}">
 <a class="skip" href="#main">Skip to content</a>
@@ -304,7 +306,7 @@ function cityField(city: string, locked: boolean): string {
   const options = [...(city && !PROVINCES.includes(city) ? [city] : []), ...PROVINCES]
     .map((name) => `<option${name === city ? ' selected' : ''}>${esc(name)}</option>`)
     .join('');
-  return `<label>City you work in <select name="city" required autocomplete="address-level1" translate="no"><option value="">${esc(L('Choose a province', 'İl seçin'))}</option>${options}</select></label>`;
+  return `<label>City you work in <select name="city" required autocomplete="address-level1" translate="no" data-combo><option value="">${esc(L('Choose a province', 'İl seçin'))}</option>${options}</select></label>`;
 }
 
 function profileFields(values: Record<string, string>, locked: boolean): string {
@@ -393,10 +395,10 @@ function documentsStep(documents: AgentDocument[], ready: boolean): string {
         ? ''
         : `<form method="post" action="/apply/documents#documents" enctype="multipart/form-data" class="stack">
              <input type="hidden" name="kind" value="${kind}">
-             <label>${esc(L('The document (PDF from e-Devlet)', 'Belge (e-Devlet’ten alınan PDF)'))} <input type="file" name="file" accept="application/pdf,image/*" required></label>
+             ${documentInput(`pick-${kind}`, `<span translate="no">${esc(L('The document (PDF from e-Devlet)', 'Belge (e-Devlet’ten alınan PDF)'))}</span>`)}
              <label>${esc(L('Barcode number on the document', 'Belgedeki barkod numarası'))} <input name="barcode" required maxlength="40" autocomplete="off" spellcheck="false" value="${attr(have?.barcode ?? '')}">
                <span class="hint">${esc(L('Printed beside the barcode, at the bottom of the page. We use it to verify the document at e-Devlet.', 'Sayfanın altında, barkodun yanında yazar. Belgeyi e-Devlet’te doğrulamak için kullanırız.'))}</span></label>
-             <div><button class="secondary" type="submit">${esc(have ? L('Replace', 'Değiştir') : L('Upload', 'Yükle'))}</button></div>
+             <div><button type="submit" data-picker-submit translate="no">${esc(have ? L('Replace', 'Değiştir') : L('Upload', 'Yükle'))}</button></div>
            </form>`;
     return `<div class="doc-upload">
         <h3>${icon('file')}<span>${esc(L(text.en, text.tr))}</span>${state ? ` <span class="status ${state[2]}">${esc(L(state[0], state[1]))}</span>` : ''}</h3>
@@ -690,15 +692,24 @@ const huntLink = (city: string, district?: string) =>
   `/hunts?${new URLSearchParams(district ? { city, district } : { city }).toString()}`;
 
 /**
+ * "Near me": shown by app.js only where the browser has location and it isn't refused. The
+ * province is worked out on the phone (public/provinces.json); the location itself isn't sent.
+ */
+const nearMe = () =>
+  `<button type="button" class="secondary near" data-near hidden translate="no">${icon('pin')} ${esc(L('Near me', 'Yakınımdakiler'))}</button>
+   <span class="hint near-status" data-near-status role="status" translate="no"></span>`;
+
+/**
  * The place picker: a city list holding only cities that have vehicles (with how many), then the
  * districts of the chosen city as links. Before core offers areas, a city typed by hand.
  */
 function placePicker(place: HuntPlace, fallbackCity: string): string {
   const { areas, city, district } = place;
   if (areas === null) {
-    return `<form method="get" action="/hunts" class="inline">
+    return `<form method="get" action="/hunts" class="inline" data-hunts>
        <label>City <input name="city" maxlength="40" value="${attr(city ?? fallbackCity)}"></label>
        <button class="secondary" type="submit">Show</button>
+       ${nearMe()}
      </form>`;
   }
   if (areas.length === 0) return '';
@@ -727,9 +738,10 @@ function placePicker(place: HuntPlace, fallbackCity: string): string {
             .join('')}
         </ul>`
       : '';
-  return `<form method="get" action="/hunts" class="inline" translate="no">
-       <label><span>${esc(L('City', 'Şehir'))}</span> <select name="city" data-submit>${missing}${options}</select></label>
+  return `<form method="get" action="/hunts" class="inline" translate="no" data-hunts>
+       <label><span>${esc(L('City', 'Şehir'))}</span> <select name="city" data-submit data-combo>${missing}${options}</select></label>
        <button class="secondary" type="submit">${esc(L('Show', 'Göster'))}</button>
+       ${nearMe()}
      </form>
      ${chips}`;
 }
@@ -810,7 +822,6 @@ export function hunts(
      ${placePicker(place, profile.city ?? '')}
      ${guide}
      ${cards}`,
-    { script: true },
   );
 }
 
@@ -854,21 +865,73 @@ export const STEPS: readonly {
 ];
 
 /**
- * The camera button: the browser's own file control reads "Choose File" in English on most
- * phones, so it hides behind a button in the page's language; app.js shows the chosen photo's
- * name.
+ * The file picker (2EARL_THEME.md → File picker). The browser's own control reads "Choose File"
+ * in English on most phones, so it hides behind one button in the page's language. app.js then
+ * shows what was chosen (the photo itself, or the file's name and size), turns the button into
+ * "Retake photo" or "Choose another", checks the size before anything is sent, and only then
+ * shows the form's submit button (marked data-picker-submit). Without the script the button
+ * still opens the chooser and the submit is always there.
+ *
+ * `label` is HTML: English for the catalog, or already in the page's language.
  */
-function photoInput(label: string): string {
-  return `<div class="photo-field"><span class="label">${label}</span>
-    <label class="camera"><input type="file" name="photo" accept="image/*" capture="environment" required data-photo><span class="button secondary">Take a photo</span></label>
-    <span class="hint" data-photo-name hidden></span></div>`;
+function picker(o: {
+  kind: 'photo' | 'document' | 'files';
+  id: string;
+  name: string;
+  label: string;
+  accept: string;
+  maxBytes: number;
+  hint?: string;
+}): string {
+  const [glyph, en, tr]: [IconName, string, string] =
+    o.kind === 'photo'
+      ? ['camera', 'Take a photo', 'Fotoğraf çek']
+      : o.kind === 'files'
+        ? ['upload', 'Choose files', 'Dosya seç']
+        : ['upload', 'Add the document', 'Belgeyi ekle'];
+  const input = [
+    `type="file" name="${o.name}" accept="${attr(o.accept)}"`,
+    o.kind === 'photo' ? 'capture="environment"' : '',
+    o.kind === 'files' ? 'multiple' : 'required',
+    `aria-labelledby="${o.id} ${o.id}-pick"`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<div class="picker" data-picker="${o.kind}" data-max-bytes="${String(o.maxBytes)}"${o.kind === 'files' ? ` data-max-files="${String(MAX_FILES)}"` : ''}>
+    <span class="label" id="${o.id}">${o.label}</span>
+    <ul class="picked" data-picked hidden translate="no"></ul>
+    <label class="camera"><input ${input}><span class="button${o.kind === 'files' ? ' secondary' : ''}" id="${o.id}-pick" data-pick translate="no">${icon(glyph)} ${esc(L(en, tr))}</span></label>
+    ${o.hint ? `<span class="hint">${o.hint}</span>` : ''}
+  </div>`;
 }
+
+/** A photo taken here, in the app: one, at most 15 MB. */
+const photoInput = (id: string, label: string) =>
+  picker({
+    kind: 'photo',
+    id,
+    name: 'photo',
+    label,
+    accept: 'image/*',
+    maxBytes: MAX_PHOTO_BYTES,
+  });
+
+/** A document: the e-Devlet PDF, or a photo of a paper one. */
+const documentInput = (id: string, label: string) =>
+  picker({
+    kind: 'document',
+    id,
+    name: 'file',
+    label,
+    accept: 'application/pdf,image/*',
+    maxBytes: MAX_DOCUMENT_BYTES,
+  });
 
 function uploadForm(claimId: string, kind: EvidenceKind, label: string): string {
   return `<form method="post" action="/claims/${attr(claimId)}/evidence" enctype="multipart/form-data" class="stack upload">
     <input type="hidden" name="kind" value="${kind}">
-    ${photoInput(label)}
-    <div><button type="submit">Upload</button></div>
+    ${photoInput(`pick-${kind}`, label)}
+    <div><button type="submit" data-picker-submit>Upload</button></div>
   </form>`;
 }
 
@@ -986,12 +1049,11 @@ export function found(nav: Nav, d: ClaimDetails, errorText: string | null): stri
      ${error(errorText)}
      <form method="post" action="/claims/${attr(d.claim.id)}/found" enctype="multipart/form-data" class="stack" id="sighting">
        <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="taken_at">
-       ${photoInput('Photo of the vehicle')}
+       ${photoInput('pick-sighting', 'Photo of the vehicle')}
        <p class="hint" data-location>Finding your location…</p>
-       <div><button type="submit">Send and call the police</button></div>
+       <div><button type="submit" data-picker-submit>Send and call the police</button></div>
      </form>
      <p class="hint">Don’t touch the vehicle and don’t wait at the owner’s door.</p>`,
-    { script: true },
   );
 }
 
@@ -1288,18 +1350,27 @@ export function supportNew(
        <label><span>${esc(L('Subject', 'Başlık'))}</span> <input name="subject" required minlength="3" maxlength="120" value="${attr(values.subject ?? '')}"></label>
        <label><span>${esc(L('Message', 'Mesaj'))}</span> <textarea name="message" required minlength="3" maxlength="4000" rows="6">${esc(values.message ?? '')}</textarea></label>
        ${filesField()}
-       <button type="submit">${esc(L('Send', 'Gönder'))}</button>
+       <button type="submit" data-picker-submit>${esc(L('Send', 'Gönder'))}</button>
      </form>`,
-    { script: true },
   );
 }
 
 /** The file picker of a support form: what may be attached, said before choosing. */
 const filesField = () =>
-  `<div class="photo-field"><span class="label">${esc(L('Photos or PDF files (optional)', 'Fotoğraf ya da PDF dosyaları (isteğe bağlı)'))}</span>
-     <label class="camera"><input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" data-files><span class="button secondary">${icon('upload')} ${esc(L('Choose files', 'Dosya seç'))}</span></label>
-     <span class="hint" data-files-name hidden></span>
-     <span class="hint">${esc(L('Up to three files, 10 MB each: a screenshot, a receipt, a document. Never a photo of your ID card.', 'En çok üç dosya, her biri 10 MB: ekran görüntüsü, makbuz, belge. Kimlik kartınızın fotoğrafını asla eklemeyin.'))}</span></div>`;
+  picker({
+    kind: 'files',
+    id: 'pick-files',
+    name: 'files',
+    label: esc(L('Photos or PDF files (optional)', 'Fotoğraf ya da PDF dosyaları (isteğe bağlı)')),
+    accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf',
+    maxBytes: MAX_FILE_BYTES,
+    hint: esc(
+      L(
+        'Up to three files, 10 MB each: a screenshot, a receipt, a document. Never a photo of your ID card.',
+        'En çok üç dosya, her biri 10 MB: ekran görüntüsü, makbuz, belge. Kimlik kartınızın fotoğrafını asla eklemeyin.',
+      ),
+    ),
+  });
 
 /** The files of one message: pictures as thumbnails, PDFs as links with their size. */
 function messageFiles(
@@ -1362,10 +1433,9 @@ export function supportThread(
      <form method="post" action="/support/${attr(t.ticket.id)}/reply" class="stack" enctype="multipart/form-data" translate="no">
        <label><span>${esc(closed ? L('Write again to reopen this', 'Yeniden açmak için yazın') : L('Your reply', 'Yanıtınız'))}</span> <textarea name="message" required minlength="2" maxlength="4000" rows="4"></textarea></label>
        ${filesField()}
-       <button type="submit">${esc(L('Send', 'Gönder'))}</button>
+       <button type="submit" data-picker-submit>${esc(L('Send', 'Gönder'))}</button>
      </form>
      ${closed ? '' : `<form method="post" action="/support/${attr(t.ticket.id)}/close" translate="no"><button class="link" type="submit">${esc(L('Close this message, it is solved', 'Bu mesajı kapat, çözüldü'))}</button></form>`}`,
-    { script: true },
   );
 }
 
@@ -1493,14 +1563,14 @@ export function requestsPage(
     const barcoded = BARCODED.includes(r.subject);
     return `<p class="hint">${esc(L(en, tr))}</p>
       <form method="post" action="/requests/${attr(r.id)}/document" enctype="multipart/form-data" class="stack">
-        <label>${esc(L('The document (PDF or photo, at most 10 MB)', 'Belge (PDF ya da fotoğraf, en çok 10 MB)'))} <input type="file" name="file" accept="application/pdf,image/*" required></label>
+        ${documentInput(`pick-${r.id}`, `<span translate="no">${esc(L('The document (PDF or photo, at most 10 MB)', 'Belge (PDF ya da fotoğraf, en çok 10 MB)'))}</span>`)}
         ${
           barcoded
             ? `<label>${esc(L('Barcode number on the document', 'Belgedeki barkod numarası'))} <input name="barcode" required maxlength="40" autocomplete="off" spellcheck="false">
                  <span class="hint">${esc(L('Printed beside the barcode, at the bottom of the page.', 'Sayfanın altında, barkodun yanında yazar.'))}</span></label>`
             : ''
         }
-        <div><button type="submit">${esc(L('Upload', 'Yükle'))}</button></div>
+        <div><button type="submit" data-picker-submit translate="no">${esc(L('Upload', 'Yükle'))}</button></div>
       </form>`;
   };
   const infoForm = (r: AgentRequest) => {

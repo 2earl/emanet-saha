@@ -32,6 +32,8 @@ describe('public pages', () => {
     expect(home.status).toBe(200);
     expect(await home.text()).toContain('Sign in with 2earl');
     expect(home.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
+    // A chosen photo's preview is a blob: URL made on the phone; nothing else is let in.
+    expect(home.headers.get('Content-Security-Policy')).toContain("img-src 'self' blob:");
     expect(await (await request('/terms')).text()).toContain('TCK 123/A');
     expect((await request('/manifest.webmanifest')).status).toBe(200);
     const client = await (await request('/oauth/client.json')).json<Record<string, unknown>>();
@@ -258,6 +260,9 @@ describe('finding a vehicle', () => {
     expect(await callsOf('hunts')).toEqual([['active-1', { city: 'İzmir' }]]);
     // Only cities with vehicles are offered, with how many; the city's districts narrow the list.
     expect(list).toContain('<option value="İzmir" selected>İzmir (3)</option>');
+    // A searchable list, and "Near me" for the script to show where the browser has location.
+    expect(list).toContain('<select name="city" data-submit data-combo>');
+    expect(list).toContain('data-near hidden');
     expect(list).toContain('Ankara (3)');
     expect(list).toContain('href="/hunts?city=%C4%B0zmir&amp;district=Bornova"');
     const bornova = await (
@@ -290,7 +295,15 @@ describe('finding a vehicle', () => {
     const cookie = await signIn('active-1');
     const id = await claimed(cookie);
     const found = await request(`/claims/${id}/found`, { headers: { Cookie: cookie } });
-    expect(await found.text()).toContain('<script src="/app.js" defer></script>');
+    const form = await found.text();
+    expect(form).toContain('<script src="/app.js" defer></script>');
+    // The 2earl file picker: one button for the camera, the photo's size checked on the phone,
+    // the submit shown once there is a photo.
+    expect(form).toContain('data-picker="photo" data-max-bytes="15728640"');
+    expect(form).toContain(
+      'capture="environment" required aria-labelledby="pick-sighting pick-sighting-pick"',
+    );
+    expect(form).toContain('<button type="submit" data-picker-submit>');
     const response = await upload(
       `/claims/${id}/found`,
       cookie,

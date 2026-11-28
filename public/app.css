@@ -764,34 +764,6 @@ input[type='file'] {
   top: 0.5rem;
 }
 
-/* The camera button stands in for the browser's file control. */
-.photo-field {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.photo-field .label {
-  font-weight: 600;
-}
-
-.camera {
-  position: relative;
-  display: inline-block;
-}
-
-.camera input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.camera input:focus-visible + .button {
-  outline: 3px solid var(--focus, #1a56db);
-  outline-offset: 2px;
-}
-
 /* ==================================================================================================
  * Emanet design system (2026-11). One look for Kurumsal, Merkez and Saha.
  *
@@ -4822,4 +4794,234 @@ h2.section-title {
 .saha .icon-link[aria-current] {
   background: var(--brand-tint);
   color: var(--link);
+}
+
+/* ---- Combobox (2EARL_THEME.md → Combobox; combobox.js) ------------------------------------- */
+/* A long list to choose from (a province, a district): type to narrow it, arrows to move, Enter to
+   choose. Without the script the plain select stays. */
+
+.combo {
+  position: relative;
+}
+
+.combo-input {
+  padding-right: 2.5rem !important;
+}
+
+.combo-input:disabled {
+  background: var(--sunken);
+  color: var(--muted);
+}
+
+.combo > .combo-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0 9px 9px 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transform: none;
+}
+
+.combo > .combo-toggle:hover,
+.combo > .combo-toggle:active {
+  color: var(--ink);
+  background: none;
+  transform: none;
+}
+
+.combo-input[aria-expanded='true'] + .combo-toggle svg {
+  transform: rotate(180deg);
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: min(18rem, 50vh);
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card, 0 8px 24px rgb(0 0 0 / 0.12));
+  font-weight: 400;
+}
+
+.combo-list [role='option'] {
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.combo-list [role='option']:hover,
+.combo-list [role='option'].is-active {
+  background: var(--tint);
+}
+
+.combo-list [role='option'][aria-selected='true'] {
+  font-weight: 600;
+}
+
+.combo-list [role='option'][aria-selected='true']::after {
+  content: ' ✓';
+  color: var(--action);
+}
+
+.combo-list mark {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--action);
+  text-underline-offset: 2px;
+}
+
+.combo-empty,
+.combo-more {
+  padding: 0.5rem 0.65rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (forced-colors: active) {
+  .combo-list [role='option'].is-active {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* 2earl file picker (2EARL_THEME.md → File picker; picker.js). */
+.picker {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.picker .label {
+  font-weight: 600;
+}
+
+.camera {
+  position: relative;
+  display: inline-block;
+}
+
+/* The real control lies over the button, invisible: a tap anywhere on it opens the chooser. */
+.camera input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.camera input:focus-visible + .button {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.picked {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picked li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius, 12px);
+  background: var(--paper);
+}
+
+.picked li > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+/* A real look at the photo: is the plate readable, is it the right page? */
+.picked img {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--sunken);
+}
+
+.picked-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px 14px 6px 6px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.picked-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.picked-size {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.picked li.is-error {
+  border-color: var(--danger);
+}
+
+.picked li.is-error .picked-size {
+  color: var(--danger);
+}
+
+.picked li.picked-problem {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* A required picker's form shows its submit only once something can be sent (picker.js). */
+.is-waiting {
+  display: none !important;
+}
+
+@media (forced-colors: active) {
+  .picked li.is-error {
+    border-color: Mark;
+  }
 }
