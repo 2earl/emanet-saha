@@ -18,6 +18,7 @@ import {
   core,
   type AgentProfile,
   type EvidenceKind,
+  type HuntArea,
   type TaxProfile,
 } from './core';
 import { readDocument, readPhoto, storeDocument, storeEvidence } from './evidence';
@@ -671,12 +672,27 @@ export function createApp(now: () => number) {
 
   const showHunts = async (c: AppContext, error: string | null, status: 200 | 409 | 422 = 200) => {
     const city = c.req.query('city')?.trim() || agent(c).city || null;
-    const result = await core(c.env).hunts(uid(c), city ? { city } : {});
+    const district = (city && c.req.query('district')?.trim()) || null;
+    // Before core offers areas (or if it fails), the city is typed by hand as before.
+    let areas: HuntArea[] | null = null;
+    try {
+      const found = await core(c.env).huntAreas(uid(c));
+      if (found.ok) areas = found.value;
+    } catch {
+      areas = null;
+    }
+    const result = await core(c.env).hunts(
+      uid(c),
+      city ? { city, ...(district ? { district } : {}) } : {},
+    );
     const list = result.ok ? result.value : [];
     const message = error ?? (result.ok ? null : errorText(result.error));
     const mine = await core(c.env).myClaims(uid(c));
     const first = mine.ok && mine.value.length === 0;
-    return c.html(pages.hunts(nav(c), list, city, agent(c), message, done(c), first), status);
+    return c.html(
+      pages.hunts(nav(c), list, { city, district, areas }, agent(c), message, done(c), first),
+      status,
+    );
   };
 
   app.get('/hunts', (c) => showHunts(c, null));

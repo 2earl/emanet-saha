@@ -15,6 +15,7 @@ import type {
   Earnings,
   EvidenceKind,
   Hunt,
+  HuntArea,
   MyClaim,
   TaxProfile,
   TicketThread,
@@ -27,7 +28,8 @@ import { icon, scene, type IconName } from './icons';
 /**
  * Server-rendered pages, for phones first. Every dynamic value goes through `esc`, and data
  * (plates, addresses, amounts) is marked translate="no" so the language engine leaves it alone.
- * The only script is /app.js, which fills in the location when an agent reports a sighting.
+ * The only script is /app.js: it fills in the location when an agent reports a sighting, names
+ * chosen files, and shows a chosen city at once on the vehicle list.
  */
 
 export function esc(value: string): string {
@@ -602,10 +604,100 @@ function requiredProgress(have: ReadonlySet<EvidenceKind>): { done: number; tota
   return { done: required.filter((s) => have.has(s.kind)).length, total: required.length };
 }
 
+/** Where to look: the city, and within it the district, the list is narrowed to. */
+export interface HuntPlace {
+  city: string | null;
+  district: string | null;
+  /** Every city and district with vehicles open to the agent; null before core offers them. */
+  areas: HuntArea[] | null;
+}
+
+const huntLink = (city: string, district?: string) =>
+  `/hunts?${new URLSearchParams(district ? { city, district } : { city }).toString()}`;
+
+/**
+ * The place picker: a city list holding only cities that have vehicles (with how many), then the
+ * districts of the chosen city as links. Before core offers areas, a city typed by hand.
+ */
+function placePicker(place: HuntPlace, fallbackCity: string): string {
+  const { areas, city, district } = place;
+  if (areas === null) {
+    return `<form method="get" action="/hunts" class="inline">
+       <label>City <input name="city" maxlength="40" value="${attr(city ?? fallbackCity)}"></label>
+       <button class="secondary" type="submit">Show</button>
+     </form>`;
+  }
+  if (areas.length === 0) return '';
+  const cities = new Map<string, number>();
+  for (const a of areas) cities.set(a.city, (cities.get(a.city) ?? 0) + a.vehicles);
+  const options = [...cities]
+    .map(
+      ([name, n]) =>
+        `<option value="${attr(name)}"${name === city ? ' selected' : ''}>${esc(`${name} (${String(n)})`)}</option>`,
+    )
+    .join('');
+  const missing =
+    city && !cities.has(city)
+      ? `<option value="${attr(city)}" selected>${esc(`${city} (0)`)}</option>`
+      : '';
+  const districts = city ? areas.filter((a) => a.city === city) : [];
+  const chips =
+    districts.length > 1 && city
+      ? `<ul class="chips" translate="no" aria-label="${attr(L('Districts', 'İlçeler'))}">
+          <li><a href="${attr(huntLink(city))}"${district ? '' : ' aria-current="true"'}>${esc(L(`All of ${city}`, `${city} tümü`))} <span class="count">${String(cities.get(city) ?? 0)}</span></a></li>
+          ${districts
+            .map(
+              (a) =>
+                `<li><a href="${attr(huntLink(city, a.district))}"${a.district === district ? ' aria-current="true"' : ''}>${data(a.district)} <span class="count">${String(a.vehicles)}</span></a></li>`,
+            )
+            .join('')}
+        </ul>`
+      : '';
+  return `<form method="get" action="/hunts" class="inline" translate="no">
+       <label><span>${esc(L('City', 'Şehir'))}</span> <select name="city" data-submit>${missing}${options}</select></label>
+       <button class="secondary" type="submit">${esc(L('Show', 'Göster'))}</button>
+     </form>
+     ${chips}`;
+}
+
+/** Nothing where the agent is looking: say so, and where vehicles are waiting instead. */
+function emptyHunts(place: HuntPlace): string {
+  const { areas, city } = place;
+  if (areas === null || !city) {
+    return `<div class="panel empty">${scene('road')}<p>No vehicles to look for here right now. Try another city, or come back later.</p></div>`;
+  }
+  if (areas.length === 0) {
+    return `<div class="panel empty" translate="no">${scene('road')}<p>${esc(L('No vehicles to look for anywhere right now. New ones arrive as companies send them; come back later.', 'Şu anda hiçbir yerde aranacak araç yok. Şirketler gönderdikçe yenileri gelir; daha sonra tekrar bakın.'))}</p></div>`;
+  }
+  const cities = new Map<string, number>();
+  for (const a of areas) cities.set(a.city, (cities.get(a.city) ?? 0) + a.vehicles);
+  if (place.district && (cities.get(city) ?? 0) > 0) {
+    // Taken by someone else since the districts were counted, most likely.
+    return `<div class="panel empty" translate="no">${scene('road')}
+      <p>${esc(L(`Nothing left to look for in ${place.district}.`, `${place.district} içinde aranacak araç kalmadı.`))}</p>
+      <p><a href="${attr(huntLink(city))}">${esc(L(`See all of ${city}`, `${city} tümünü gör`))}</a></p>
+    </div>`;
+  }
+  const elsewhere = [...cities]
+    .filter(([name]) => name !== city)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(
+      ([name, n]) =>
+        `<li><a href="${attr(huntLink(name))}">${data(name)} <span class="count">${String(n)}</span></a></li>`,
+    )
+    .join('');
+  return `<div class="panel empty" translate="no">${scene('road')}
+      <p>${esc(L(`Nothing to look for in ${city} right now.`, `Şu anda ${city} içinde aranacak araç yok.`))}</p>
+      <p>${esc(L('Vehicles are waiting in:', 'Araç bekleyen şehirler:'))}</p>
+      <ul class="chips">${elsewhere}</ul>
+    </div>`;
+}
+
 export function hunts(
   nav: Nav,
   list: Hunt[],
-  city: string | null,
+  place: HuntPlace,
   profile: AgentProfile,
   errorText: string | null,
   noticeText: string | null,
@@ -622,7 +714,7 @@ export function hunts(
     : '';
   const cards =
     list.length === 0
-      ? `<div class="panel empty">${scene('road')}<p>No vehicles to look for here right now. Try another city, or come back later.</p></div>`
+      ? emptyHunts(place)
       : `<ul class="cards">${list
           .map(
             (h) => `<li class="card">
@@ -641,12 +733,10 @@ export function hunts(
     `${notice(noticeText)}<h1>Vehicles to find</h1>
      ${profile.open_claims > 0 ? `<p class="panel" translate="no">${esc(L(profile.open_claims === 1 ? 'You are looking for one vehicle.' : `You are looking for ${String(profile.open_claims)} vehicles.`, profile.open_claims === 1 ? 'Bir aracı arıyorsunuz.' : `${String(profile.open_claims)} aracı arıyorsunuz.`))} <a href="/claims">${esc(L('Go to My work', 'İşlerime git'))}</a></p>` : ''}
      ${error(errorText)}
-     <form method="get" action="/hunts" class="inline">
-       <label>City <input name="city" maxlength="40" value="${attr(city ?? profile.city ?? '')}"></label>
-       <button class="secondary" type="submit">Show</button>
-     </form>
+     ${placePicker(place, profile.city ?? '')}
      ${guide || '<p class="hint">You earn the amount shown when the vehicle reaches a custodian car park. When you choose a vehicle, you see where to look for a limited time; nobody else can take it then.</p>'}
      ${cards}`,
+    { script: true },
   );
 }
 

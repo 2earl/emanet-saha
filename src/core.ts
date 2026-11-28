@@ -51,6 +51,13 @@ export interface ProfileInput {
   address?: string | null;
 }
 
+/** A city and district with vehicles open to the agent (core `huntAreas`). */
+export interface HuntArea {
+  city: string;
+  district: string;
+  vehicles: number;
+}
+
 export interface Hunt {
   vehicle_id: string;
   plate: string;
@@ -258,7 +265,11 @@ export interface FieldApi {
   erasure(agentId: string): Promise<Result<ErasureView>>;
   requestErasure(agentId: string, note: string): Promise<Result<{ id: string; due_at: number }>>;
   withdrawErasure(agentId: string): Promise<Result<null>>;
-  hunts(agentId: string, query: { city?: string; limit?: number }): Promise<Result<Hunt[]>>;
+  hunts(
+    agentId: string,
+    query: { city?: string; district?: string; limit?: number },
+  ): Promise<Result<Hunt[]>>;
+  huntAreas(agentId: string): Promise<Result<HuntArea[]>>;
   claim(agentId: string, vehicleId: string): Promise<Result<Claim>>;
   release(agentId: string, claimId: string): Promise<Result<null>>;
   claimDetails(agentId: string, claimId: string): Promise<Result<ClaimDetails>>;

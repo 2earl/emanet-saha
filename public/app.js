@@ -26,6 +26,11 @@
         : '';
     });
   }
+  // A list that shows what was chosen at once (the city on the vehicle list); the button stays for
+  // when the script doesn't run.
+  for (const select of document.querySelectorAll('select[data-submit]')) {
+    select.addEventListener('change', () => select.form?.requestSubmit());
+  }
 })();
 
 // Emanet Saha: fills in the phone's location and time when an agent reports a sighting.

@@ -204,6 +204,22 @@ describe('finding a vehicle', () => {
     expect(list).toContain('Karşıyaka, İzmir');
     expect(list).not.toContain('Gizli Sk.');
     expect(await callsOf('hunts')).toEqual([['active-1', { city: 'İzmir' }]]);
+    // Only cities with vehicles are offered, with how many; the city's districts narrow the list.
+    expect(list).toContain('<option value="İzmir" selected>İzmir (3)</option>');
+    expect(list).toContain('Ankara (3)');
+    expect(list).toContain('href="/hunts?city=%C4%B0zmir&amp;district=Bornova"');
+    const bornova = await (
+      await request('/hunts?city=%C4%B0zmir&district=Bornova', { headers: { Cookie: cookie } })
+    ).text();
+    expect(bornova).not.toContain('35 KL 789');
+    expect(bornova).toContain('Nothing left to look for in Bornova.');
+    expect(bornova).toContain('aria-current="true"><span translate="no">Bornova</span>');
+    const sivas = await (
+      await request('/hunts?city=Sivas', { headers: { Cookie: cookie } })
+    ).text();
+    expect(sivas).toContain('<option value="Sivas" selected>Sivas (0)</option>');
+    expect(sivas).toContain('Nothing to look for in Sivas right now.');
+    expect(sivas).toContain('href="/hunts?city=Ankara"');
     const id = await claimed(cookie);
     const page = await (await request(`/claims/${id}`, { headers: { Cookie: cookie } })).text();
     expect(page).toContain('Gizli Sk. No:7 D:3');
