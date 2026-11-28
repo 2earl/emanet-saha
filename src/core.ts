@@ -286,6 +286,8 @@ export interface FieldApi {
     input: { subject: string; category: string; message: string; attachments?: AttachmentInput[] },
   ): Promise<Result<{ id: string }>>;
   myTickets(agentId: string): Promise<Result<Ticket[]>>;
+  /** Three-in-four first-answer time, last `days` days; null until enough answers. */
+  supportAnswerTime(): Promise<Result<{ p75: number | null; days: number }>>;
   myTicket(agentId: string, ticketId: string): Promise<Result<TicketThread>>;
   replyTicket(
     agentId: string,

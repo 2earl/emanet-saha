@@ -408,6 +408,7 @@ describe('finding a vehicle', () => {
       })
     ).text();
     expect(prefilled).toContain('value="06AB123 po-1"');
+    expect(prefilled).toContain('3 in 4 questions got a first answer within 6 hours');
     expect(statement).not.toContain('TR330006100519786457841326');
     expect((await request('/earnings/other', { headers: { Cookie: cookie } })).status).toBe(404);
     const csv = await request('/earnings.csv', { headers: { Cookie: cookie } });
