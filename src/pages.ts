@@ -75,6 +75,12 @@ export interface Nav {
   city?: string | null;
 }
 
+/** A plate as written on it, in words: 35KL789 → 35 KL 789 (for a link or a breadcrumb). */
+export function plateText(value: string): string {
+  const m = /^(\d{2})([A-Z]{1,3})(\d{2,4})$/.exec(value);
+  return m ? `${m[1] ?? ''} ${m[2] ?? ''} ${m[3] ?? ''}` : value;
+}
+
 export function plate(value: string | null, size: '' | 'large' = ''): string {
   if (!value) return '—';
   const m = /^(\d{2})([A-Z]{1,3})(\d{2,4})$/.exec(value);
@@ -550,7 +556,7 @@ export function apply(
         )
         .join('')}
     </ol>
-    <p class="hint" translate="no">${esc(L(`${String(progress)} of 3 steps done. Everything you save is kept; you can stop and come back.`, `3 adımdan ${String(progress)} tanesi tamam. Kaydettiğiniz her şey saklanır; ara verip geri dönebilirsiniz.`))}</p>`;
+    <p class="hint" translate="no">${esc(L(`${String(progress)} of 4 steps done. Everything you save is kept; you can stop and come back.`, `4 adımdan ${String(progress)} tanesi tamam. Kaydettiğiniz her şey saklanır; ara verip geri dönebilirsiniz.`))}</p>`;
   const email = hasEmail
     ? `<p>${data(profile.email ?? '')}</p>`
     : pendingEmail
@@ -579,7 +585,7 @@ export function apply(
          ? `<div class="callout returned" translate="no">${icon('info')}<div><strong>${esc(L('We need one thing corrected', 'Bir düzeltme gerekiyor'))}</strong><p>${esc(profile.review_note)}</p><p class="hint">${esc(L('Correct your details below and send the application again. Nothing you entered is lost.', 'Bilgilerinizi aşağıda düzeltip başvurunuzu yeniden gönderin. Girdiğiniz hiçbir şey kaybolmadı.'))}</p>${profile.requests_open ? `<p><a class="button secondary" href="/requests">${esc(L('See what we asked for', 'Sizden istenenleri görün'))}</a></p>` : ''}</div></div>`
          : ''
      }
-     <p class="lede" translate="no">${esc(L('Five steps here, then a short video call with your ID card. One person, one account.', 'Burada beş adım, ardından kimlik kartınızla kısa bir görüntülü görüşme. Bir kişi, bir hesap.'))}</p>
+     <p class="lede" translate="no">${esc(L('Four steps here, then a short video call with your ID card. One person, one account.', 'Burada dört adım, ardından kimlik kartınızla kısa bir görüntülü görüşme. Bir kişi, bir hesap.'))}</p>
      ${map}
      ${step('email', 'Your email address', hasEmail, email)}
      ${step(
@@ -1042,7 +1048,7 @@ export function found(nav: Nav, d: ClaimDetails, errorText: string | null): stri
   return layout(
     'Report a sighting',
     { ...nav, current: 'claims' },
-    `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${attr(d.claim.id)}" translate="no">${esc(d.plate)}</a>`, 'Report a sighting'])}
+    `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${attr(d.claim.id)}" translate="no">${esc(plateText(d.plate))}</a>`, 'Report a sighting'])}
      <p>${plate(d.plate, 'large')}</p>
      <h1>You see the vehicle</h1>
      <p class="lede">Check the plate. Take one photo of the vehicle with its plate, here in the app. Your location is sent with it.</p>
