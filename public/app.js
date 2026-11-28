@@ -335,7 +335,9 @@
     const maxBytes = Number(field.dataset.maxBytes) || Infinity;
     const maxFiles = Number(field.dataset.maxFiles) || (input.multiple ? Infinity : 1);
     const submits = form.querySelectorAll('[data-picker-submit]');
-    const first = button.innerHTML;
+    // The button's icon stays; only its words change (text, never HTML).
+    const glyph = button.querySelector('svg');
+    const first = button.textContent.trim();
     const primary = !button.classList.contains('secondary');
     let urls = [];
 
@@ -388,9 +390,10 @@
       input.setCustomValidity(problem);
       // Something chosen: the button offers to do it again, quieter, and the submit steps in.
       const chosen = files.length > 0;
-      button.innerHTML = chosen
-        ? `${button.querySelector('svg')?.outerHTML ?? ''}${say.again[kind] ?? say.again.document}`
-        : first;
+      button.replaceChildren(
+        ...(glyph ? [glyph, ' '] : []),
+        chosen ? (say.again[kind] ?? say.again.document) : first,
+      );
       if (primary) button.classList.toggle('secondary', chosen);
       wait();
     };
@@ -412,7 +415,7 @@
       if (event.defaultPrevented || !form.checkValidity()) return;
       // One tap, one upload: a slow network invites a second tap.
       for (const submit of submits) {
-        submit.dataset.label ??= submit.innerHTML;
+        submit.dataset.label ??= submit.textContent;
         submit.disabled = true;
         submit.textContent = say.sending;
       }
@@ -422,7 +425,7 @@
       if (!event.persisted) return;
       for (const submit of submits) {
         submit.disabled = false;
-        if (submit.dataset.label) submit.innerHTML = submit.dataset.label;
+        if (submit.dataset.label) submit.textContent = submit.dataset.label;
       }
     });
     if (input.files?.length) show();
