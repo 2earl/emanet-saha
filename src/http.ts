@@ -77,15 +77,14 @@ export function safeReturnTo(value: string | undefined | null): string | null {
 }
 
 /**
- * Strict CSP: one script of our own, no framing, forms post only to this origin. blob: images are
- * the preview of a photo the agent just chose (made on the phone, never fetched); connect-src
- * lets the script read /provinces.json.
+ * Strict CSP: one script of our own, no framing, forms post only to this origin. connect-src lets
+ * the script read /provinces.json. (A chosen photo's preview is drawn on a canvas, so no blob:.)
  */
 export const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' blob:",
+  "img-src 'self'",
   "connect-src 'self'",
   "font-src 'self'",
   "manifest-src 'self'",

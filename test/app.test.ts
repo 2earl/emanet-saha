@@ -32,8 +32,8 @@ describe('public pages', () => {
     expect(home.status).toBe(200);
     expect(await home.text()).toContain('Sign in with 2earl');
     expect(home.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
-    // A chosen photo's preview is a blob: URL made on the phone; nothing else is let in.
-    expect(home.headers.get('Content-Security-Policy')).toContain("img-src 'self' blob:");
+    // A chosen photo's preview is drawn on a canvas: no blob: or data: images.
+    expect(home.headers.get('Content-Security-Policy')).toContain("img-src 'self';");
     expect(await (await request('/terms')).text()).toContain('TCK 123/A');
     expect((await request('/manifest.webmanifest')).status).toBe(200);
     const client = await (await request('/oauth/client.json')).json<Record<string, unknown>>();

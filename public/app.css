@@ -4961,7 +4961,7 @@ h2.section-title {
 }
 
 /* A real look at the photo: is the plate readable, is it the right page? */
-.picked img {
+.picked canvas {
   flex: none;
   width: 5.5rem;
   height: 5.5rem;

@@ -339,11 +339,8 @@
     const glyph = button.querySelector('svg');
     const first = button.textContent.trim();
     const primary = !button.classList.contains('secondary');
-    let urls = [];
 
     const show = () => {
-      for (const url of urls) URL.revokeObjectURL(url);
-      urls = [];
       list.replaceChildren();
       const files = Array.from(input.files || []);
       let problem = '';
@@ -355,17 +352,23 @@
           li.className = 'is-error';
           problem ||= say.tooBig(Math.round(maxBytes / 1024 / 1024));
         }
-        if (file.type.startsWith('image/')) {
-          const img = document.createElement('img');
-          const url = URL.createObjectURL(file);
-          urls.push(url);
-          img.src = url;
-          img.alt = '';
-          // HEIC and the like: most browsers can't draw them; the name says enough.
-          img.addEventListener('error', () => img.replaceWith(badge(file)));
-          li.append(img);
-        } else {
-          li.append(badge(file));
+        // The photo itself, drawn small on a canvas: decoded on the phone, never turned into a URL
+        // (no blob: in the CSP). What the browser can't decode (HEIC on most) gets a badge.
+        const thumb = badge(file);
+        li.append(thumb);
+        if (file.type.startsWith('image/') && 'createImageBitmap' in window) {
+          window
+            .createImageBitmap(file, { resizeHeight: 176, resizeQuality: 'medium' })
+            .then((bitmap) => {
+              const canvas = document.createElement('canvas');
+              canvas.width = bitmap.width;
+              canvas.height = bitmap.height;
+              canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+              bitmap.close();
+              canvas.setAttribute('aria-hidden', 'true');
+              thumb.replaceWith(canvas);
+            })
+            .catch(() => {});
         }
         const text = document.createElement('span');
         const name = document.createElement('span');
