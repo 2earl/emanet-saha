@@ -88,6 +88,8 @@ const ERROR_TEXT: Record<string, string> = {
   email_not_sent: 'The email didn’t go out. Try again in a moment.',
   wrong_code: 'That isn’t the code we sent. Check it and try again.',
   code_expired: 'This code is no longer valid. Ask for a new one.',
+  too_many_codes:
+    'That’s as many codes as one day allows. Try again tomorrow, or write to iletisim@emanet.dev.',
   email_not_verified: 'Confirm your email address first.',
   already_submitted: 'Your application is already sent.',
   terms_changed: 'The rules have changed. Read them again and accept them.',
@@ -306,7 +308,21 @@ export function createApp(now: () => number) {
     }
     let profile = await core(c.env).profile(session.uid);
     if (!profile.ok && profile.error === 'not_found') {
-      unwrap(await core(c.env).register(session.uid));
+      const registered = await core(c.env).register(session.uid);
+      // login deleted this account: the session ends here, nothing is created in its name.
+      if (!registered.ok && registered.error === 'account_deleted') {
+        await endWebSession(c.env, session);
+        setCookie(c, SESSION_COOKIE, '', 0);
+        return c.html(
+          pages.problem(
+            { signedIn: false },
+            'Account deleted',
+            'This 2earl account was deleted. Sign in with another account to use Emanet Saha.',
+          ),
+          403,
+        );
+      }
+      unwrap(registered);
       profile = await core(c.env).profile(session.uid);
     }
     c.set('agent', unwrap(profile));

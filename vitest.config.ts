@@ -93,6 +93,7 @@ function requestsFor(id) {
 export class FieldApi extends WorkerEntrypoint {
   async register(id) {
     log('register', [id]);
+    if (id.startsWith('deleted-')) return fail('account_deleted');
     if (!agentFor(id)) s.agents.set(id, { status: 'applied', legal_name: null, city: null, phone: null, iban: null,
       iban_verified: false, tax_profile: 'individual', vkn: null, terms_version: null, current_terms: TERMS,
       submitted_at: null, strikes: 0, open_claims: 0, email: null, id_given: false, birth_year: null });

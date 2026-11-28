@@ -18,6 +18,11 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'That’s as many codes as one day allows. Try again tomorrow, or write to iletisim@emanet.dev.':
+      'Bir günde istenebilecek kod sayısına ulaştınız. Yarın yeniden deneyin ya da iletisim@emanet.dev adresine yazın.',
+    'Account deleted': 'Hesap silindi',
+    'This 2earl account was deleted. Sign in with another account to use Emanet Saha.':
+      'Bu 2earl hesabı silindi. Emanet Saha’yı kullanmak için başka bir hesapla giriş yapın.',
     'Sent. We’ll look at it.': 'Gönderildi. İnceleyeceğiz.',
     'This request is already answered or was withdrawn.':
       'Bu talep zaten yanıtlandı ya da geri çekildi.',
