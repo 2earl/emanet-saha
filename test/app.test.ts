@@ -38,6 +38,17 @@ describe('public pages', () => {
     expect(client).toMatchObject({ client_name: 'Emanet Saha', scope: 'emanet:field' });
   });
 
+  it('closes every path that isn’t public, even one nobody added yet', async () => {
+    for (const path of ['/not-a-page-yet', '/hunts', '/support/new', '/earnings.csv']) {
+      const response = await request(path);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('Location')).toMatch(/^\/signin\?return=/);
+    }
+    for (const path of ['/terms', '/agreement', '/app.css', '/manifest.webmanifest']) {
+      expect((await request(path)).status).toBe(200);
+    }
+  });
+
   it('signs in without asking for a second factor', async () => {
     const start = await request('/signin');
     const location = new URL(start.headers.get('Location') ?? '');
