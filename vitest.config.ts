@@ -201,7 +201,16 @@ export class FieldApi extends WorkerEntrypoint {
   async hunts(id, query) {
     log('hunts', [id, query]);
     const taken = [...s.claims.values()].some((c) => c.closed_at === null);
-    return ok(!taken && (!query.city || query.city === 'İzmir') ? [s.vehicle] : []);
+    return ok(!taken && (!query.city || query.city === 'İzmir') && (!query.district || query.district === 'Karşıyaka') ? [s.vehicle] : []);
+  }
+  async huntAreas(id) {
+    log('huntAreas', [id]);
+    const taken = [...s.claims.values()].some((c) => c.closed_at === null);
+    return ok([
+      ...(taken ? [] : [{ city: 'İzmir', district: 'Karşıyaka', vehicles: 1 }]),
+      { city: 'İzmir', district: 'Bornova', vehicles: 2 },
+      { city: 'Ankara', district: 'Çankaya', vehicles: 3 },
+    ]);
   }
   async claim(id, vehicleId) {
     log('claim', [id, vehicleId]);
