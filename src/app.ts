@@ -149,7 +149,7 @@ const EVIDENCE_KINDS: EvidenceKind[] = [
 
 /** Where an agent belongs, by status. */
 const homeFor = (agent: AgentProfile) =>
-  agent.status === 'active' ? '/hunts' : agent.status === 'applied' ? '/apply' : '/status';
+  agent.status === 'active' ? '/home' : agent.status === 'applied' ? '/apply' : '/status';
 
 export function createApp(now: () => number) {
   const app = new Hono<AppEnv>();
@@ -254,6 +254,8 @@ export function createApp(now: () => number) {
     active: (c.get('agent') as AgentProfile | undefined)?.status === 'active',
     requests: (c.get('agent') as AgentProfile | undefined)?.requests_open ?? 0,
     answers: c.get('answers') ?? 0,
+    name: (c.get('agent') as AgentProfile | undefined)?.legal_name ?? null,
+    city: (c.get('agent') as AgentProfile | undefined)?.city ?? null,
   });
   const notFound = (c: AppContext) =>
     c.html(pages.problem(nav(c), 'Not found', 'This page doesn’t exist.'), 404);
@@ -315,6 +317,7 @@ export function createApp(now: () => number) {
     app.use(path, signedIn);
   }
   for (const path of [
+    '/home',
     '/hunts',
     '/hunts/*',
     '/claims',
@@ -711,6 +714,34 @@ export function createApp(now: () => number) {
     if (!result.ok)
       return showHunts(c, errorText(result.error), result.error === 'already_claimed' ? 409 : 422);
     return c.redirect(`/claims/${result.value.id}`, 303);
+  });
+
+  app.get('/home', async (c) => {
+    const [claims, earnings] = await Promise.all([
+      core(c.env).myClaims(uid(c)),
+      core(c.env).earnings(uid(c)),
+    ]);
+    // Before core offers places (or if it fails), Home shows without them.
+    let areas: HuntArea[] | null = null;
+    try {
+      const found = await core(c.env).huntAreas(uid(c));
+      if (found.ok) areas = found.value;
+    } catch {
+      areas = null;
+    }
+    return c.html(
+      pages.agentHome(
+        nav(c),
+        agent(c),
+        {
+          claims: claims.ok ? claims.value : [],
+          earnings: earnings.ok ? earnings.value : null,
+          areas,
+        },
+        c.get('now'),
+        done(c),
+      ),
+    );
   });
 
   app.get('/claims', async (c) =>
