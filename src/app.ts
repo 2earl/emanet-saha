@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { attachmentResponse, dropAttachments, storeAttachments } from './attachments';
 import { routePath } from 'hono/route';
 import {
   SESSION_ABSOLUTE_SECONDS,
@@ -109,6 +110,10 @@ const ERROR_TEXT: Record<string, string> = {
   invalid_category: 'Choose what your message is about.',
   too_many_open: 'You have five open messages. Wait for an answer or close one first.',
   closed_long: 'This message was closed a while ago. Write a new one.',
+  too_many_files: 'Attach at most three files.',
+  file_too_large: 'A file is larger than 10 MB.',
+  file_type: 'Attach photos (JPEG, PNG, WebP, HEIC) or PDF files only.',
+  invalid_file: 'A file couldn’t be read. Choose it again.',
   no_location:
     'Your location is needed. Allow location for this site, or take the photo with location on.',
 };
@@ -228,7 +233,15 @@ export function createApp(now: () => number) {
     }
     await next();
     c.res = new Response(c.res.body, c.res);
+    // A route may tighten the policy (a stored file gets `sandbox` too); it never loosens it.
+    const extra = c.res.headers.get('Content-Security-Policy');
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.res.headers.set(name, value);
+    if (extra === 'sandbox') {
+      c.res.headers.set(
+        'Content-Security-Policy',
+        `${SECURITY_HEADERS['Content-Security-Policy'] ?? ''}; sandbox`,
+      );
+    }
     if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
   });
 
@@ -832,15 +845,48 @@ export function createApp(now: () => number) {
     ),
   );
 
+  /** A support form: its text fields, and the files chosen in it (several under `files`). */
+  const supportForm = async (c: AppContext) => {
+    const form = await c.req.parseBody({ all: true });
+    const values: Record<string, string> = {};
+    for (const [key, value] of Object.entries(form)) {
+      const first: unknown = Array.isArray(value) ? value[0] : value;
+      if (typeof first === 'string') values[key] = text(first);
+    }
+    const raw: unknown = form.files;
+    const files: unknown[] = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    return { values, files };
+  };
+
   app.post('/support/new', async (c) => {
-    const v = await formValues(c);
+    const { values: v, files } = await supportForm(c);
+    if (files.some((f) => f instanceof File && f.size > 0)) {
+      const limited = await tooFast(c, 'upload');
+      if (limited) return limited;
+    }
+    const stored = await storeAttachments(c.env.EVIDENCE, files, uid(c));
+    if (!stored.ok) return newTicket(c, v, errorText(stored.error), 422);
     const result = await core(c.env).openTicket(uid(c), {
       subject: v.subject ?? '',
       category: v.category ?? '',
       message: v.message ?? '',
+      ...(stored.value.length ? { attachments: stored.value } : {}),
     });
-    if (!result.ok) return newTicket(c, v, errorText(result.error), 422);
+    if (!result.ok) {
+      await dropAttachments(c.env.EVIDENCE, stored.value);
+      return newTicket(c, v, errorText(result.error), 422);
+    }
     return c.redirect(`/support/${result.value.id}?done=ticket_sent`, 303);
+  });
+
+  app.get('/support/:id/files/:file', async (c) => {
+    const found = await core(c.env).ticketAttachment(
+      uid(c),
+      c.req.param('id'),
+      c.req.param('file'),
+    );
+    if (!found.ok) return notFound(c);
+    return (await attachmentResponse(c.env.EVIDENCE, found.value)) ?? notFound(c);
   });
 
   const showTicket = async (c: AppContext, error: string | null, status: 200 | 404 | 422 = 200) => {
@@ -852,10 +898,17 @@ export function createApp(now: () => number) {
   app.get('/support/:id', (c) => showTicket(c, null));
 
   app.post('/support/:id/reply', async (c) => {
-    const v = await formValues(c);
+    const { values: v, files } = await supportForm(c);
     const id = c.req.param('id');
-    const result = await core(c.env).replyTicket(uid(c), id, v.message ?? '');
+    if (files.some((f) => f instanceof File && f.size > 0)) {
+      const limited = await tooFast(c, 'upload');
+      if (limited) return limited;
+    }
+    const stored = await storeAttachments(c.env.EVIDENCE, files, uid(c));
+    if (!stored.ok) return showTicket(c, errorText(stored.error), 422);
+    const result = await core(c.env).replyTicket(uid(c), id, v.message ?? '', stored.value);
     if (!result.ok) {
+      await dropAttachments(c.env.EVIDENCE, stored.value);
       return result.error === 'not_found'
         ? notFound(c)
         : showTicket(c, errorText(result.error), 422);

@@ -63,6 +63,11 @@ export const tr: Catalog = {
     Earnings: 'Kazançlar',
     Account: 'Hesap',
     Help: 'Yardım',
+    'Attach at most three files.': 'En çok üç dosya ekleyin.',
+    'A file is larger than 10 MB.': 'Bir dosya 10 MB’tan büyük.',
+    'Attach photos (JPEG, PNG, WebP, HEIC) or PDF files only.':
+      'Yalnızca fotoğraf (JPEG, PNG, WebP, HEIC) ya da PDF dosyası ekleyin.',
+    'A file couldn’t be read. Choose it again.': 'Bir dosya okunamadı. Yeniden seçin.',
     Breadcrumb: 'Sayfa yolu',
     'Look for it at these places.': 'Bu yerlerde arayın.',
     'The police have been called.': 'Polis çağrıldı.',

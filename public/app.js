@@ -14,6 +14,18 @@
         : '';
     });
   }
+  // Files for a support message: say which were chosen, in the page's language.
+  for (const input of document.querySelectorAll('input[data-files]')) {
+    const name = input.closest('.photo-field')?.querySelector('[data-files-name]');
+    input.addEventListener('change', () => {
+      if (!name) return;
+      const files = Array.from(input.files || []);
+      name.hidden = files.length === 0;
+      name.textContent = files.length
+        ? `${tr ? 'Seçildi' : 'Chosen'}: ${files.map((f) => f.name).join(', ')}`
+        : '';
+    });
+  }
 })();
 
 // Emanet Saha: fills in the phone's location and time when an agent reports a sighting.

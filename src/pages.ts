@@ -20,6 +20,7 @@ import type {
   TicketThread,
   Ticket,
 } from './core';
+import { fileSize } from './attachments';
 import { currentLocale, languageSwitcher } from './i18n';
 import { icon, scene, type IconName } from './icons';
 
@@ -1054,13 +1055,38 @@ export function supportNew(
     `${crumbs([`<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a>`, `<span translate="no">${esc(L('New message', 'Yeni mesaj'))}</span>`])}
      <h1 translate="no">${esc(L('New message', 'Yeni mesaj'))}</h1>
      ${error(errorText)}
-     <form method="post" action="/support/new" class="stack" translate="no">
+     <form method="post" action="/support/new" class="stack" enctype="multipart/form-data" translate="no">
        <label><span>${esc(L('What is it about?', 'Konu nedir?'))}</span> <select name="category">${options}</select></label>
        <label><span>${esc(L('Subject', 'Başlık'))}</span> <input name="subject" required minlength="3" maxlength="120" value="${attr(values.subject ?? '')}"></label>
        <label><span>${esc(L('Message', 'Mesaj'))}</span> <textarea name="message" required minlength="3" maxlength="4000" rows="6">${esc(values.message ?? '')}</textarea></label>
+       ${filesField()}
        <button type="submit">${esc(L('Send', 'Gönder'))}</button>
      </form>`,
+    { script: true },
   );
+}
+
+/** The file picker of a support form: what may be attached, said before choosing. */
+const filesField = () =>
+  `<div class="photo-field"><span class="label">${esc(L('Photos or PDF files (optional)', 'Fotoğraf ya da PDF dosyaları (isteğe bağlı)'))}</span>
+     <label class="camera"><input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" data-files><span class="button secondary">${icon('upload')} ${esc(L('Choose files', 'Dosya seç'))}</span></label>
+     <span class="hint" data-files-name hidden></span>
+     <span class="hint">${esc(L('Up to three files, 10 MB each: a screenshot, a receipt, a document. Never a photo of your ID card.', 'En çok üç dosya, her biri 10 MB: ekran görüntüsü, makbuz, belge. Kimlik kartınızın fotoğrafını asla eklemeyin.'))}</span></div>`;
+
+/** The files of one message: pictures as thumbnails, PDFs as links with their size. */
+function messageFiles(
+  ticketId: string,
+  files: TicketThread['messages'][number]['attachments'],
+): string {
+  if (!files?.length) return '';
+  return `<ul class="files" translate="no">${files
+    .map((f) => {
+      const href = `/support/${attr(ticketId)}/files/${attr(f.id)}`;
+      return f.content_type.startsWith('image/')
+        ? `<li><a href="${href}" target="_blank" rel="noopener"><img src="${href}" alt="${attr(f.name)}" loading="lazy"></a></li>`
+        : `<li><a class="file" href="${href}">${icon('file')}<span>${esc(f.name)}</span> <span class="hint">${esc(fileSize(f.size))}</span></a></li>`;
+    })
+    .join('')}</ul>`;
 }
 
 export function supportThread(
@@ -1071,7 +1097,7 @@ export function supportThread(
 ): string {
   const bubble = (m: TicketThread['messages'][number]) =>
     `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint" translate="no">${esc(m.author_kind === 'staff' ? L('2earl', '2earl') : L('You', 'Siz'))} · ${clock(m.created_at)}</p>
-       <p style="white-space:pre-wrap">${data(m.body)}</p></li>`;
+       <p style="white-space:pre-wrap">${data(m.body)}</p>${messageFiles(t.ticket.id, m.attachments)}</li>`;
   const closed = t.ticket.status === 'closed';
   return layout(
     t.ticket.subject,
@@ -1081,11 +1107,13 @@ export function supportThread(
      <p class="hint" translate="no">${esc(categoryName(t.ticket.category))} · ${esc(ticketStatus(t.ticket.status))}</p>
      <ul class="cards">${t.messages.map(bubble).join('')}</ul>
      ${error(errorText)}
-     <form method="post" action="/support/${attr(t.ticket.id)}/reply" class="stack" translate="no">
+     <form method="post" action="/support/${attr(t.ticket.id)}/reply" class="stack" enctype="multipart/form-data" translate="no">
        <label><span>${esc(closed ? L('Write again to reopen this', 'Yeniden açmak için yazın') : L('Your reply', 'Yanıtınız'))}</span> <textarea name="message" required minlength="2" maxlength="4000" rows="4"></textarea></label>
+       ${filesField()}
        <button type="submit">${esc(L('Send', 'Gönder'))}</button>
      </form>
      ${closed ? '' : `<form method="post" action="/support/${attr(t.ticket.id)}/close" translate="no"><button class="link" type="submit">${esc(L('Close this message, it is solved', 'Bu mesajı kapat, çözüldü'))}</button></form>`}`,
+    { script: true },
   );
 }
 

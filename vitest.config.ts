@@ -262,16 +262,25 @@ export class FieldApi extends WorkerEntrypoint {
     if (input.subject.length < 3) return fail('invalid_subject');
     if (input.message.length < 3) return fail('invalid_message');
     if (!['payment', 'delivery', 'account', 'technical', 'other'].includes(input.category)) return fail('invalid_category');
+    if ((input.attachments ?? []).length > 3) return fail('too_many_files');
     const tid = 'tk-' + String(s.tickets.size + 1);
-    s.tickets.set(tid, { owner: id, ticket: { id: tid, subject: input.subject, category: input.category, status: 'open',
+    const files = (input.attachments ?? []).map((f, i) => ({ id: tid + '-f' + String(i + 1), ...f }));
+    s.tickets.set(tid, { owner: id, files, ticket: { id: tid, subject: input.subject, category: input.category, status: 'open',
       created_at: now(), updated_at: now(), closed_at: null },
-      messages: [{ id: 'm1', author_kind: 'requester', body: input.message, created_at: now() }] });
+      messages: [{ id: 'm1', author_kind: 'requester', body: input.message, created_at: now(),
+        attachments: files.map(({ id: fid, name, content_type, size }) => ({ id: fid, name, content_type, size })) }] });
     return ok({ id: tid });
   }
   async myTickets(id) { return ok([...s.tickets.values()].filter((t) => t.owner === id).map((t) => t.ticket)); }
   async myTicket(id, tid) {
     const t = s.tickets.get(tid);
     return t && t.owner === id ? ok({ ticket: t.ticket, messages: t.messages }) : fail('not_found');
+  }
+  async ticketAttachment(id, tid, fid) {
+    const t = s.tickets.get(tid);
+    if (!t || t.owner !== id) return fail('not_found');
+    const f = (t.files ?? []).find((x) => x.id === fid);
+    return f ? ok({ file_ref: f.file_ref, name: f.name, content_type: f.content_type }) : fail('not_found');
   }
   async replyTicket(id, tid, body) {
     const t = s.tickets.get(tid);
