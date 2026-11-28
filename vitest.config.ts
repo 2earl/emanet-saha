@@ -274,7 +274,7 @@ export class FieldApi extends WorkerEntrypoint {
     if ((input.attachments ?? []).length > 3) return fail('too_many_files');
     const tid = 'tk-' + String(s.tickets.size + 1);
     const files = (input.attachments ?? []).map((f, i) => ({ id: tid + '-f' + String(i + 1), ...f }));
-    s.tickets.set(tid, { owner: id, files, ticket: { id: tid, subject: input.subject, category: input.category, status: 'open',
+    s.tickets.set(tid, { owner: id, files, ticket: { id: tid, subject: input.subject, category: input.category, status: 'open', rating: null,
       created_at: now(), updated_at: now(), closed_at: null },
       messages: [{ id: 'm1', author_kind: 'requester', body: input.message, created_at: now(),
         attachments: files.map(({ id: fid, name, content_type, size }) => ({ id: fid, name, content_type, size })) }] });
@@ -298,6 +298,12 @@ export class FieldApi extends WorkerEntrypoint {
     if (body.length < 2) return fail('invalid_message');
     t.messages.push({ id: 'm' + String(t.messages.length + 1), author_kind: 'requester', body, created_at: now() });
     t.ticket.status = 'open';
+    return ok(null);
+  }
+  async rateTicket(id, tid, helped) {
+    const t = s.tickets.get(tid);
+    if (!t || t.owner !== id) return fail('not_found');
+    t.ticket.rating = helped ? 'helped' : 'not_helped';
     return ok(null);
   }
   async closeTicket(id, tid) {
