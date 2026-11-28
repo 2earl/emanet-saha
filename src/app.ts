@@ -54,7 +54,7 @@ const ERROR_TEXT: Record<string, string> = {
   not_found: 'This vehicle isn’t yours any more: the time ran out or it was given up.',
   agent_not_active: 'Your account can’t do this now.',
   invalid_name: 'Enter your first and last name, as on your ID card.',
-  invalid_city: 'Enter the city you work in.',
+  invalid_city: 'Choose the province you work in.',
   invalid_phone: 'Enter a Turkish mobile number, like 0532 123 45 67.',
   invalid_iban: 'That IBAN isn’t valid. It starts with TR and has 26 characters.',
   invalid_tax_profile: 'Choose how you are paid.',
