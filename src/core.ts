@@ -141,6 +141,8 @@ export interface Ticket {
   created_at: number;
   updated_at: number;
   closed_at: number | null;
+  /** Whether the agent said 2earl's answer helped; absent before core has it. */
+  rating?: 'helped' | 'not_helped' | null;
 }
 
 export interface TicketMessage {
@@ -312,6 +314,7 @@ export interface FieldApi {
     attachmentId: string,
   ): Promise<Result<{ file_ref: string; name: string; content_type: string }>>;
   closeTicket(agentId: string, ticketId: string): Promise<Result<null>>;
+  rateTicket(agentId: string, ticketId: string, helped: boolean): Promise<Result<null>>;
 }
 
 export const core = (env: Env): FieldApi => env.CORE as unknown as FieldApi;

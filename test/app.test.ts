@@ -464,12 +464,24 @@ describe('finding a vehicle', () => {
     const thread = await (await request(id, { headers: { Cookie: cookie } })).text();
     expect(thread).toContain('We are on it.');
     expect(thread).toContain('2earl answered');
+    // Once 2earl has answered: did it help? The mark can change.
+    expect(thread).toContain('Did our answer help?');
+    const rated = await post(`${id}/rate`, cookie, { helped: '0' });
+    expect(rated.headers.get('Location')).toBe(`${id}?done=ticket_rated`);
+    expect(await (await request(id, { headers: { Cookie: cookie } })).text()).toContain(
+      'You said it didn’t help.',
+    );
+    await post(`${id}/rate`, cookie, { helped: '1' });
+    expect(await (await request(id, { headers: { Cookie: cookie } })).text()).toContain(
+      'You said it helped.',
+    );
     const reply = await post(`${id}/reply`, cookie, { message: 'Thank you' });
     expect(reply.headers.get('Location')).toBe(`${id}?done=ticket_replied`);
     const closed = await post(`${id}/close`, cookie);
     expect(closed.headers.get('Location')).toBe('/support?done=ticket_closed');
     const other = await signIn('active-2');
     expect((await request(id, { headers: { Cookie: other } })).status).toBe(404);
+    expect((await post(`${id}/rate`, other, { helped: '1' })).status).toBe(404);
   });
 
   it('attaches files to a support message and shows them only to their owner', async () => {

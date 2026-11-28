@@ -1237,6 +1237,29 @@ function messageFiles(
     .join('')}</ul>`;
 }
 
+/** Once 2earl has answered: did it help? One tap, and it can be changed. */
+function rateForm(t: TicketThread): string {
+  if (!t.messages.some((m) => m.author_kind === 'staff') || t.ticket.rating === undefined)
+    return '';
+  const rating = t.ticket.rating;
+  const said =
+    rating === 'helped'
+      ? L('You said it helped.', 'İşe yaradığını söylediniz.')
+      : rating === 'not_helped'
+        ? L(
+            'You said it didn’t help. Write below what is still missing.',
+            'İşe yaramadığını söylediniz. Eksik kalanı aşağıya yazın.',
+          )
+        : '';
+  return `<form method="post" action="/support/${attr(t.ticket.id)}/rate" class="rate" translate="no">
+      <p><strong>${esc(L('Did our answer help?', 'Yanıtımız işe yaradı mı?'))}</strong>${said ? ` <span class="hint">${esc(said)}</span>` : ''}</p>
+      <div class="actions">
+        <button class="secondary" type="submit" name="helped" value="1"${rating === 'helped' ? ' aria-pressed="true"' : ''}>${icon('check')}<span>${esc(L('Yes, it helped', 'Evet, işe yaradı'))}</span></button>
+        <button class="secondary" type="submit" name="helped" value="0"${rating === 'not_helped' ? ' aria-pressed="true"' : ''}><span>${esc(L('No', 'Hayır'))}</span></button>
+      </div>
+    </form>`;
+}
+
 export function supportThread(
   nav: Nav,
   t: TicketThread,
@@ -1254,6 +1277,7 @@ export function supportThread(
      <h1>${data(t.ticket.subject)}</h1>
      <p class="hint" translate="no">${esc(categoryName(t.ticket.category))} · ${esc(ticketStatus(t.ticket.status))}</p>
      <ul class="cards">${t.messages.map(bubble).join('')}</ul>
+     ${rateForm(t)}
      ${error(errorText)}
      <form method="post" action="/support/${attr(t.ticket.id)}/reply" class="stack" enctype="multipart/form-data" translate="no">
        <label><span>${esc(closed ? L('Write again to reopen this', 'Yeniden açmak için yazın') : L('Your reply', 'Yanıtınız'))}</span> <textarea name="message" required minlength="2" maxlength="4000" rows="4"></textarea></label>

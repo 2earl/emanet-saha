@@ -134,6 +134,7 @@ const DONE: Record<string, string> = {
   ticket_sent: 'Sent. We answer here and email you when we do.',
   ticket_replied: 'Sent.',
   ticket_closed: 'Closed.',
+  ticket_rated: 'Thank you. It helps us answer better.',
 };
 const done = (c: AppContext) => DONE[c.req.query('done') ?? ''] ?? null;
 
@@ -947,6 +948,19 @@ export function createApp(now: () => number) {
     const result = await core(c.env).closeTicket(uid(c), id);
     if (!result.ok) return notFound(c);
     return c.redirect(`/support?done=ticket_closed`, 303);
+  });
+
+  app.post('/support/:id/rate', async (c) => {
+    const id = c.req.param('id');
+    const form = await c.req.parseBody();
+    try {
+      const result = await core(c.env).rateTicket(uid(c), id, form.helped === '1');
+      if (!result.ok) return notFound(c);
+    } catch {
+      // Before core can take a mark: the page simply stays as it was.
+      return c.redirect(`/support/${id}`, 303);
+    }
+    return c.redirect(`/support/${id}?done=ticket_rated`, 303);
   });
 
   // Static files (styles, script, icon, manifest); anything else is not found.

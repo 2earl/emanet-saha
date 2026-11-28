@@ -41,6 +41,7 @@ export const tr: Catalog = {
       'Gönderildi. Yanıtı burada veririz ve e-postayla haber veririz.',
     'Sent.': 'Gönderildi.',
     'Closed.': 'Kapatıldı.',
+    'Thank you. It helps us answer better.': 'Teşekkürler. Daha iyi yanıt vermemize yardım eder.',
     'Answer what we asked for first.': 'Önce sizden istenenleri yanıtlayın.',
     'Tick all three boxes to continue: the agreement, the privacy notice and the consent.':
       'Devam etmek için üç kutuyu da işaretleyin: sözleşme, aydınlatma metni ve açık rıza.',
