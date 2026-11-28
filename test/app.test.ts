@@ -452,6 +452,45 @@ describe('finding a vehicle', () => {
     expect((await request(id, { headers: { Cookie: other } })).status).toBe(404);
   });
 
+  it('attaches files to a support message and shows them only to their owner', async () => {
+    const cookie = await signIn('active-1');
+    const pdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF');
+    const sent = await upload(
+      '/support/new',
+      cookie,
+      { subject: 'Makbuz', category: 'payment', message: 'Makbuz ekte.' },
+      { files: { bytes: pdf, type: 'application/pdf', name: 'makbuz.pdf' } },
+    );
+    expect(sent.status).toBe(303);
+    const where = (sent.headers.get('Location') ?? '').split('?')[0] ?? '';
+    const thread = await (await request(where, { headers: { Cookie: cookie } })).text();
+    expect(thread).toContain('makbuz.pdf');
+    const link = /href="(\/support\/tk-\d+\/files\/[^"]+)"/.exec(thread)?.[1] ?? '';
+    const file = await request(link, { headers: { Cookie: cookie } });
+    expect(file.status).toBe(200);
+    expect(file.headers.get('Content-Type')).toBe('application/pdf');
+    expect(file.headers.get('Content-Disposition')).toContain('attachment');
+    expect(file.headers.get('Content-Security-Policy')).toContain('sandbox');
+    expect(new TextDecoder().decode(await file.arrayBuffer())).toContain('%PDF-1.7');
+    const other = await signIn('active-2');
+    expect((await request(link, { headers: { Cookie: other } })).status).toBe(404);
+
+    const fake = await upload(
+      '/support/new',
+      cookie,
+      { subject: 'Sahte', category: 'payment', message: 'Bu bir PDF değil.' },
+      {
+        files: {
+          bytes: new TextEncoder().encode('MZ not a pdf'),
+          type: 'application/pdf',
+          name: 'x.pdf',
+        },
+      },
+    );
+    expect(fake.status).toBe(422);
+    expect(await fake.text()).toContain('PDF files only');
+  });
+
   it('lets an applicant reach support too', async () => {
     const cookie = await signIn('pending-7');
     expect((await request('/support', { headers: { Cookie: cookie } })).status).toBe(200);

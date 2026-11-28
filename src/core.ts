@@ -1,3 +1,4 @@
+import type { AttachmentInput } from './attachments';
 /**
  * The contract with emanet-core's `FieldApi` entrypoint (2earl/emanet-core src/index.ts,
  * src/claims.ts, src/agents.ts), as this app uses it. The core is the source of truth.
@@ -140,6 +141,8 @@ export interface TicketMessage {
   author_kind: 'requester' | 'staff' | 'note';
   body: string;
   created_at: number;
+  /** Older core versions send none. */
+  attachments?: { id: string; name: string; content_type: string; size: number }[];
 }
 
 export interface TicketThread {
@@ -280,11 +283,21 @@ export interface FieldApi {
   earnings(agentId: string): Promise<Result<Earnings>>;
   openTicket(
     agentId: string,
-    input: { subject: string; category: string; message: string },
+    input: { subject: string; category: string; message: string; attachments?: AttachmentInput[] },
   ): Promise<Result<{ id: string }>>;
   myTickets(agentId: string): Promise<Result<Ticket[]>>;
   myTicket(agentId: string, ticketId: string): Promise<Result<TicketThread>>;
-  replyTicket(agentId: string, ticketId: string, body: string): Promise<Result<null>>;
+  replyTicket(
+    agentId: string,
+    ticketId: string,
+    body: string,
+    attachments?: AttachmentInput[],
+  ): Promise<Result<null>>;
+  ticketAttachment(
+    agentId: string,
+    ticketId: string,
+    attachmentId: string,
+  ): Promise<Result<{ file_ref: string; name: string; content_type: string }>>;
   closeTicket(agentId: string, ticketId: string): Promise<Result<null>>;
 }
 
