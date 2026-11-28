@@ -1,3 +1,4 @@
+import { stat, stats } from './dash';
 import { PROVINCES } from './provinces';
 import type {
   Acceptance,
@@ -823,12 +824,15 @@ function claimStages(state: 'searching' | 'reporting', underReview: boolean): st
     ['2earl checks', '2earl kontrol eder'],
     ['Paid', 'Ödeme'],
   ];
-  return `<ol class="progress stages" translate="no" aria-label="${attr(L('Where this vehicle is', 'Bu araç hangi aşamada'))}">${names
+  const steps = names
     .map(
       ([en, tr], i) =>
-        `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"><span${i === now ? ' aria-current="step"' : ''}>${esc(L(en, tr))}</span></li>`,
+        `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"${i === now ? ' aria-current="step"' : ''}><span class="visually-hidden">${esc(L(en, tr))}</span></li>`,
     )
-    .join('')}</ol>`;
+    .join('');
+  const current = names[now] ?? names[0] ?? ['', ''];
+  return `<div class="stepper" translate="no"><ol translate="no" aria-label="${attr(L('Where this vehicle is', 'Bu araç hangi aşamada'))}">${steps}</ol>
+    <p class="stepper-now">${esc(L(`Step ${String(now + 1)} of ${String(names.length)}`, `${String(names.length)} adımdan ${String(now + 1)}.`))} · <strong>${esc(L(current[0], current[1]))}</strong></p></div>`;
 }
 
 export function claim(
@@ -886,10 +890,12 @@ export function claim(
     { ...nav, current: 'claims' },
     `${crumbs(['<a href="/claims">My work</a>', data(d.plate)])}
      ${notice(noticeText)}
-     <p>${plate(d.plate, 'large')}</p>
-     <h1>${data([d.make, d.model, d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}</h1>
-     ${claimStages(c.state, mine?.under_review === true)}
-     <p class="lede">Yours until ${clock(c.expires_at)} <span class="status active" translate="no">${esc(timeLeft(c.expires_at, now))}</span></p>
+     <section class="claim-head">
+       <div class="claim-head-top">${plate(d.plate, 'large')}<span class="status active" translate="no">${esc(timeLeft(c.expires_at, now))}</span></div>
+       <h1>${data([d.make, d.model].filter(Boolean).join(' '))}</h1>
+       <p class="hint">${data([d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}${d.year !== null || d.colour ? ' · ' : ''}Yours until ${clock(c.expires_at)}</p>
+       ${claimStages(c.state, mine?.under_review === true)}
+     </section>
      <p class="hint">${c.state === 'reporting' ? 'The police have been called.' : 'Look for it at these places.'}</p>
      ${error(errorText)}
      <section class="confidential">
@@ -1017,10 +1023,20 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
     'Earnings',
     { ...nav, current: 'earnings' },
     `<h1>Earnings</h1>
-     <div class="counts">
-       <div><strong>${lira(e.pending_kurus)}</strong><span>On its way</span></div>
-       <div><strong>${lira(e.paid_kurus)}</strong><span>Paid</span></div>
-     </div>
+     ${stats([
+       stat({
+         label: 'On its way',
+         value: lira(e.pending_kurus),
+         tone: e.pending_kurus > 0 ? 'wait' : 'quiet',
+         icon: icon('clock'),
+       }),
+       stat({
+         label: 'Paid',
+         value: lira(e.paid_kurus),
+         tone: e.paid_kurus > 0 ? 'good' : 'quiet',
+         icon: icon('wallet'),
+       }),
+     ])}
      ${profile.iban_verified ? '' : '<p class="error">Your IBAN hasn’t been checked yet. Payments wait until 2earl has checked it is in your name.</p>'}
      ${
        e.payouts.length === 0
