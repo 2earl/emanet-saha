@@ -49,6 +49,16 @@ describe('public pages', () => {
     }
   });
 
+  it('ends the session of an account login deleted, without creating anything', async () => {
+    const cookie = await signIn('deleted-1');
+    const response = await request('/status', { headers: { Cookie: cookie } });
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain('was deleted');
+    expect(response.headers.get('Set-Cookie') ?? '').toContain('Max-Age=0');
+    const again = await request('/status', { headers: { Cookie: cookie } });
+    expect(again.status).toBe(302);
+  });
+
   it('signs in without asking for a second factor', async () => {
     const start = await request('/signin');
     const location = new URL(start.headers.get('Location') ?? '');

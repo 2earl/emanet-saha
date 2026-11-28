@@ -480,6 +480,7 @@ const FIELD_OF: Record<string, string> = {
   email_taken: 'email',
   wrong_code: 'code',
   code_expired: 'code',
+  too_many_codes: 'email',
   invalid_barcode: 'barcode',
 };
 export const fieldOf = (code: string): string | null => FIELD_OF[code] ?? null;
