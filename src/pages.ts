@@ -1062,14 +1062,16 @@ export function supportNew(
        ${filesField()}
        <button type="submit">${esc(L('Send', 'Gönder'))}</button>
      </form>`,
+    { script: true },
   );
 }
 
 /** The file picker of a support form: what may be attached, said before choosing. */
 const filesField = () =>
-  `<label><span>${esc(L('Photos or PDF files (optional)', 'Fotoğraf ya da PDF dosyaları (isteğe bağlı)'))}</span>
-     <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf">
-     <span class="hint">${esc(L('Up to three files, 10 MB each: a screenshot, a receipt, a document. Never a photo of your ID card.', 'En çok üç dosya, her biri 10 MB: ekran görüntüsü, makbuz, belge. Kimlik kartınızın fotoğrafını asla eklemeyin.'))}</span></label>`;
+  `<div class="photo-field"><span class="label">${esc(L('Photos or PDF files (optional)', 'Fotoğraf ya da PDF dosyaları (isteğe bağlı)'))}</span>
+     <label class="camera"><input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" data-files><span class="button secondary">${icon('upload')} ${esc(L('Choose files', 'Dosya seç'))}</span></label>
+     <span class="hint" data-files-name hidden></span>
+     <span class="hint">${esc(L('Up to three files, 10 MB each: a screenshot, a receipt, a document. Never a photo of your ID card.', 'En çok üç dosya, her biri 10 MB: ekran görüntüsü, makbuz, belge. Kimlik kartınızın fotoğrafını asla eklemeyin.'))}</span></div>`;
 
 /** The files of one message: pictures as thumbnails, PDFs as links with their size. */
 function messageFiles(
@@ -1111,6 +1113,7 @@ export function supportThread(
        <button type="submit">${esc(L('Send', 'Gönder'))}</button>
      </form>
      ${closed ? '' : `<form method="post" action="/support/${attr(t.ticket.id)}/close" translate="no"><button class="link" type="submit">${esc(L('Close this message, it is solved', 'Bu mesajı kapat, çözüldü'))}</button></form>`}`,
+    { script: true },
   );
 }
 
