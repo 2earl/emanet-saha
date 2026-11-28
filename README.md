@@ -51,4 +51,12 @@ once, applies D1 migrations, deploys, and checks the site answers.
 
 The D1 database `emanet-saha` and the custom domain (`saha_live`) are in emanet-core's `infra/`.
 
+## Data from others
+
+`public/provinces.json` (the 81 province borders the vehicle list uses to start in the agent's
+province, worked out on the phone) is derived from geoBoundaries TUR ADM1, which comes from
+OpenStreetMap: © OpenStreetMap contributors, available under the
+[Open Database License](https://www.openstreetmap.org/copyright). The file stays under the ODbL;
+the rest of this repository does not.
+
 Proprietary; see [LICENSE](LICENSE).

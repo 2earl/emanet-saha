@@ -18,6 +18,19 @@ export default tseslint.config(
   {
     files: ['public/**/*.js'],
     ...tseslint.configs.disableTypeChecked,
-    languageOptions: { globals: { document: 'readonly', navigator: 'readonly' } },
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          'document',
+          'navigator',
+          'window',
+          'fetch',
+          'URL',
+          'URLSearchParams',
+          'Event',
+          'HTMLOptGroupElement',
+        ].map((name) => [name, 'readonly']),
+      ),
+    },
   },
 );

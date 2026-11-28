@@ -1,35 +1,448 @@
-// Emanet Saha: names the photo an agent took, under the camera button (src/pages.ts photoInput).
+// Emanet Saha's one script. Each part works on its own and the pages work without any of them.
+
+// 2earl combobox (2EARL_THEME.md → Combobox). A <select data-combo> becomes a text field that
+// filters a list as you type: an ARIA 1.2 combobox with a listbox popup. The select stays in the
+// form, hidden, and keeps the value, so the form works the same with or without this script.
+//
+//   <label>City <select name="city" data-combo>…</select></label>
+//   <label>District <select name="district" data-combo data-combo-parent="city">
+//     <optgroup label="Adana"><option>Seyhan</option>…</optgroup>…</select></label>
+//
+// With data-combo-parent, the options are the ones in the optgroup named by the parent's value.
+// Matching ignores case and Turkish marks: "izmir", "IZMIR" and "İzmir" find İzmir; "cankaya"
+// finds Çankaya. Words may come in any order ("bah ev" finds Bahçelievler only if both match).
 (() => {
   const tr = document.documentElement.lang === 'tr';
-  for (const input of document.querySelectorAll('input[data-photo]')) {
-    const name = input.closest('.photo-field')?.querySelector('[data-photo-name]');
-    input.addEventListener('change', () => {
-      if (!name) return;
-      const file = input.files && input.files[0];
-      name.hidden = !file;
-      name.textContent = file
-        ? tr
-          ? `Fotoğraf hazır: ${file.name}`
-          : `Photo ready: ${file.name}`
-        : '';
+  const say = {
+    none: tr ? 'Eşleşen yok' : 'No match',
+    results: (n) => (tr ? `${n} sonuç` : `${n} result${n === 1 ? '' : 's'}`),
+    toggle: tr ? 'Seçenekleri göster' : 'Show options',
+    more: (n) => (tr ? `${n} sonuç daha: yazmaya devam edin` : `${n} more: keep typing`),
+    first: tr ? 'Önce üst alanı seçin' : 'Choose the field above first',
+  };
+  const fold = (s) =>
+    s
+      .toLocaleLowerCase('tr-TR')
+      .replace(/ı/g, 'i')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const LIMIT = 60;
+  let seq = 0;
+
+  function enhance(select) {
+    const n = ++seq;
+    const id = `combo-${n}`;
+    const all = [];
+    for (const option of select.options) {
+      if (option.value === '') continue;
+      const group =
+        option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : '';
+      all.push({
+        value: option.value,
+        label: option.textContent.trim(),
+        key: fold(option.textContent),
+        group,
+      });
+    }
+    const empty = Array.from(select.options).find((o) => o.value === '');
+    const parentName = select.dataset.comboParent;
+    const parent = parentName ? select.form?.elements.namedItem(parentName) : null;
+
+    const box = document.createElement('div');
+    box.className = 'combo';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = `${id}-input`;
+    input.className = 'combo-input';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-controls', `${id}-list`);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('translate', 'no');
+    // The text field carries "required": a hidden select can't show the browser's message.
+    if (select.required) {
+      input.required = true;
+      select.required = false;
+    }
+    if (empty && empty.textContent.trim()) input.placeholder = empty.textContent.trim();
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'combo-toggle';
+    toggle.tabIndex = -1;
+    toggle.setAttribute('aria-label', say.toggle);
+    toggle.innerHTML =
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    const list = document.createElement('ul');
+    list.id = `${id}-list`;
+    list.className = 'combo-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    const status = document.createElement('span');
+    status.className = 'visually-hidden';
+    status.setAttribute('role', 'status');
+    box.append(input, toggle, list, status);
+    select.after(box);
+    select.hidden = true;
+    select.tabIndex = -1;
+    // The label now names the text field.
+    const label =
+      select.closest('label') || (select.id && document.querySelector(`label[for="${select.id}"]`));
+    if (label) {
+      label.htmlFor = input.id;
+      if (!label.id) label.id = `${id}-label`;
+      list.setAttribute('aria-labelledby', label.id);
+    }
+
+    let shown = [];
+    let active = -1;
+    const pool = () => {
+      if (!parent) return all;
+      const p = parent.value;
+      return p ? all.filter((o) => o.group === p) : [];
+    };
+    const selected = () =>
+      all.find(
+        (o) => o.value === select.value && (!parent || !parent.value || o.group === parent.value),
+      );
+    const sync = () => {
+      const s = selected();
+      input.value = s ? s.label : '';
+      input.disabled = Boolean(parent) && !parent.value && pool().length === 0;
+      input.placeholder = input.disabled ? say.first : empty?.textContent.trim() || '';
+    };
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      active = -1;
+    };
+    const mark = (label, query) => {
+      if (!query) return document.createTextNode(label);
+      // Highlight where the first word matches, comparing folded text letter by letter.
+      const word = query.split(' ')[0];
+      const folded = fold(label);
+      const at = folded.indexOf(word);
+      const span = document.createElement('span');
+      if (at < 0 || folded.length !== label.length) {
+        span.textContent = label;
+        return span;
+      }
+      const m = document.createElement('mark');
+      m.textContent = label.slice(at, at + word.length);
+      span.append(label.slice(0, at), m, label.slice(at + word.length));
+      return span;
+    };
+    const render = (query) => {
+      const words = query ? query.split(' ') : [];
+      const hits = pool().filter((o) => words.every((w) => o.key.includes(w)));
+      // Names that start with what was typed come first, then the rest in list order.
+      hits.sort(
+        (a, b) =>
+          Number(!a.key.startsWith(words[0] ?? '')) - Number(!b.key.startsWith(words[0] ?? '')),
+      );
+      shown = hits.slice(0, LIMIT);
+      list.replaceChildren();
+      shown.forEach((o, i) => {
+        const li = document.createElement('li');
+        li.id = `${id}-o${i}`;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(o.value === select.value));
+        li.setAttribute('translate', 'no');
+        li.append(mark(o.label, query));
+        li.addEventListener('mousedown', (e) => e.preventDefault());
+        li.addEventListener('click', () => choose(o));
+        list.append(li);
+      });
+      if (shown.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = say.none;
+        list.append(li);
+      } else if (hits.length > shown.length) {
+        const li = document.createElement('li');
+        li.className = 'combo-more';
+        li.textContent = say.more(hits.length - shown.length);
+        list.append(li);
+      }
+      status.textContent = shown.length ? say.results(hits.length) : say.none;
+    };
+    const highlight = (i) => {
+      const items = list.querySelectorAll('[role="option"]');
+      items.forEach((el) => el.classList.remove('is-active'));
+      active = Math.max(-1, Math.min(i, items.length - 1));
+      const el = items[active];
+      if (el) {
+        el.classList.add('is-active');
+        input.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      } else input.removeAttribute('aria-activedescendant');
+    };
+    const open = (query = '') => {
+      render(query);
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      const current = shown.findIndex((o) => o.value === select.value);
+      highlight(query ? 0 : current);
+    };
+    const set = (value) => {
+      if (select.value === value) return;
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const choose = (o) => {
+      input.value = o.label;
+      close();
+      set(o.value);
+    };
+    // Leaving the field: an exact name is taken, an empty field clears, anything else goes back
+    // to the last choice, so the form never holds a value that isn't on the list.
+    const commit = () => {
+      const typed = fold(input.value);
+      if (!typed) {
+        if (empty) set('');
+        input.value = '';
+      } else {
+        const exact = pool().find((o) => o.key === typed);
+        if (exact) set(exact.value);
+        const s = selected();
+        input.value = s ? s.label : '';
+      }
+      close();
+    };
+
+    input.addEventListener('input', () => open(fold(input.value)));
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('click', () => (list.hidden ? open('') : close()));
+    input.addEventListener('blur', commit);
+    toggle.addEventListener('mousedown', (e) => e.preventDefault());
+    toggle.addEventListener('click', () => {
+      input.focus();
+      if (list.hidden) open('');
+      else close();
     });
+    input.addEventListener('keydown', (e) => {
+      const items = list.querySelectorAll('[role="option"]').length;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (list.hidden)
+          open(e.altKey ? '' : fold(input.value === selected()?.label ? '' : input.value));
+        else highlight(active + 1 < items ? active + 1 : 0);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) open('');
+        else highlight(active > 0 ? active - 1 : items - 1);
+      } else if (e.key === 'Home' && !list.hidden) {
+        e.preventDefault();
+        highlight(0);
+      } else if (e.key === 'End' && !list.hidden) {
+        e.preventDefault();
+        highlight(items - 1);
+      } else if (e.key === 'Enter') {
+        if (!list.hidden && shown[active]) {
+          e.preventDefault();
+          choose(shown[active]);
+        } else if (!list.hidden) {
+          e.preventDefault();
+          commit();
+        }
+      } else if (e.key === 'Escape') {
+        if (!list.hidden) {
+          e.preventDefault();
+          const s = selected();
+          input.value = s ? s.label : '';
+          close();
+        } else if (input.value) {
+          e.preventDefault();
+          input.value = '';
+        }
+      } else if (e.key === 'Tab' && !list.hidden && shown[active] && fold(input.value)) {
+        choose(shown[active]);
+      }
+    });
+    if (parent) {
+      parent.addEventListener('change', () => {
+        const s = all.find((o) => o.value === select.value);
+        if (s && s.group !== parent.value) set('');
+        sync();
+      });
+    }
+    select.addEventListener('change', sync);
+    // Enter in another field submits the form without a blur: settle the typed name first.
+    select.form?.addEventListener('submit', () => {
+      if (document.activeElement === input) commit();
+    });
+    sync();
   }
-  // Files for a support message: say which were chosen, in the page's language.
-  for (const input of document.querySelectorAll('input[data-files]')) {
-    const name = input.closest('.photo-field')?.querySelector('[data-files-name]');
-    input.addEventListener('change', () => {
-      if (!name) return;
+
+  // Parents first, so a district list knows its city when it starts.
+  const selects = Array.from(document.querySelectorAll('select[data-combo]'));
+  selects.sort(
+    (a, b) => Number(Boolean(a.dataset.comboParent)) - Number(Boolean(b.dataset.comboParent)),
+  );
+  for (const select of selects) enhance(select);
+})();
+
+// 2earl file picker (2EARL_THEME.md → File picker). One button stands in for the browser's file
+// control; once something is chosen the field shows it (a thumbnail for a photo, the name and size
+// for anything else), the button turns into "Retake photo" or "Choose another", and only then does
+// the form's submit button appear. Without this script the form still works: the button opens the
+// file chooser and the submit button is always there.
+//
+//   <div class="picker" data-picker="photo" data-max-bytes="15728640">
+//     <span class="label" id="p1">Photo of the vehicle</span>
+//     <ul class="picked" data-picked hidden></ul>
+//     <label class="camera"><input type="file" name="photo" accept="image/*" capture="environment"
+//       required aria-labelledby="p1"><span class="button" data-pick>Take a photo</span></label>
+//   </div>
+//   …<button type="submit" data-picker-submit>Upload photo</button>
+//
+// data-picker is the kind: photo ("Retake photo"), document ("Choose another") or files (several,
+// optional; "Choose other files"). data-max-bytes and data-max-files are checked before anything
+// is sent, so a phone on a slow network doesn't upload 40 MB to hear it was too big. The server
+// checks again; this only saves the wait.
+(() => {
+  const tr = document.documentElement.lang === 'tr';
+  const say = {
+    again: {
+      photo: tr ? 'Yeniden çek' : 'Retake photo',
+      document: tr ? 'Başka dosya seç' : 'Choose another',
+      files: tr ? 'Başka dosyalar seç' : 'Choose other files',
+    },
+    tooBig: (mb) =>
+      tr
+        ? `${mb} MB’tan büyük. Daha küçüğünü seçin.`
+        : `Larger than ${mb} MB. Choose a smaller one.`,
+    tooMany: (n) => (tr ? `En çok ${n} dosya seçebilirsiniz.` : `Choose at most ${n} files.`),
+    sending: tr ? 'Gönderiliyor…' : 'Sending…',
+  };
+  const size = (bytes) =>
+    bytes < 1024 * 1024
+      ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+      : `${(bytes / 1024 / 1024).toFixed(1).replace('.', tr ? ',' : '.')} MB`;
+  const extension = (name) => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? '').toUpperCase();
+
+  for (const field of document.querySelectorAll('[data-picker]')) {
+    const input = field.querySelector('input[type=file]');
+    const list = field.querySelector('[data-picked]');
+    const button = field.querySelector('[data-pick]');
+    const form = input?.form;
+    if (!input || !list || !button || !form) continue;
+    const kind = field.dataset.picker || 'document';
+    const maxBytes = Number(field.dataset.maxBytes) || Infinity;
+    const maxFiles = Number(field.dataset.maxFiles) || (input.multiple ? Infinity : 1);
+    const submits = form.querySelectorAll('[data-picker-submit]');
+    // The button's icon stays; only its words change (text, never HTML).
+    const glyph = button.querySelector('svg');
+    const first = button.textContent.trim();
+    const primary = !button.classList.contains('secondary');
+
+    const show = () => {
+      list.replaceChildren();
       const files = Array.from(input.files || []);
-      name.hidden = files.length === 0;
-      name.textContent = files.length
-        ? `${tr ? 'Seçildi' : 'Chosen'}: ${files.map((f) => f.name).join(', ')}`
-        : '';
+      let problem = '';
+      if (files.length > maxFiles) problem = say.tooMany(maxFiles);
+      for (const file of files) {
+        const li = document.createElement('li');
+        const big = file.size > maxBytes;
+        if (big) {
+          li.className = 'is-error';
+          problem ||= say.tooBig(Math.round(maxBytes / 1024 / 1024));
+        }
+        // The photo itself, drawn small on a canvas: decoded on the phone, never turned into a URL
+        // (no blob: in the CSP). What the browser can't decode (HEIC on most) gets a badge.
+        const thumb = badge(file);
+        li.append(thumb);
+        if (file.type.startsWith('image/') && 'createImageBitmap' in window) {
+          window
+            .createImageBitmap(file, { resizeHeight: 176, resizeQuality: 'medium' })
+            .then((bitmap) => {
+              const canvas = document.createElement('canvas');
+              canvas.width = bitmap.width;
+              canvas.height = bitmap.height;
+              canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+              bitmap.close();
+              canvas.setAttribute('aria-hidden', 'true');
+              thumb.replaceWith(canvas);
+            })
+            .catch(() => {});
+        }
+        const text = document.createElement('span');
+        const name = document.createElement('span');
+        name.className = 'picked-name';
+        name.textContent = file.name;
+        const meta = document.createElement('span');
+        meta.className = 'picked-size';
+        meta.textContent = size(file.size);
+        text.append(name, meta);
+        li.append(text);
+        list.append(li);
+      }
+      if (problem) {
+        const li = document.createElement('li');
+        li.className = 'picked-problem';
+        li.setAttribute('role', 'alert');
+        li.textContent = problem;
+        list.append(li);
+      }
+      list.hidden = files.length === 0;
+      // The browser refuses to send the form while this is set, and says why.
+      input.setCustomValidity(problem);
+      // Something chosen: the button offers to do it again, quieter, and the submit steps in.
+      const chosen = files.length > 0;
+      button.replaceChildren(
+        ...(glyph ? [glyph, ' '] : []),
+        chosen ? (say.again[kind] ?? say.again.document) : first,
+      );
+      if (primary) button.classList.toggle('secondary', chosen);
+      wait();
+    };
+    const badge = (file) => {
+      const b = document.createElement('span');
+      b.className = 'picked-badge';
+      b.setAttribute('aria-hidden', 'true');
+      b.textContent = extension(file.name) || (tr ? 'DOSYA' : 'FILE');
+      return b;
+    };
+    // A required picker hides its form's submit until there is something valid to send.
+    const wait = () => {
+      if (!input.required) return;
+      const ready = (input.files?.length ?? 0) > 0 && input.checkValidity();
+      for (const submit of submits) submit.classList.toggle('is-waiting', !ready);
+    };
+    input.addEventListener('change', show);
+    form.addEventListener('submit', (event) => {
+      if (event.defaultPrevented || !form.checkValidity()) return;
+      // One tap, one upload: a slow network invites a second tap.
+      for (const submit of submits) {
+        submit.dataset.label ??= submit.textContent;
+        submit.disabled = true;
+        submit.textContent = say.sending;
+      }
     });
+    // Back from the next page (the browser's page cache): ready to send again.
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      for (const submit of submits) {
+        submit.disabled = false;
+        if (submit.dataset.label) submit.textContent = submit.dataset.label;
+      }
+    });
+    if (input.files?.length) show();
+    else wait();
   }
-  // A list that shows what was chosen at once (the city on the vehicle list); the button stays for
-  // when the script doesn't run.
+})();
+
+// A list that shows what was chosen at once (the city on the vehicle list); the button stays for
+// when the script doesn't run.
+(() => {
   for (const select of document.querySelectorAll('select[data-submit]')) {
     select.addEventListener('change', () => select.form?.requestSubmit());
+    const show = select.form?.querySelector('button[type=submit]');
+    if (show) show.style.display = 'none';
   }
 })();
 
@@ -68,4 +481,135 @@
     },
     { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 },
   );
+})();
+
+// Emanet Saha: the vehicle list starts in the province the agent is standing in. The phone's
+// location never leaves the phone: /provinces.json holds the 81 province borders (OpenStreetMap
+// via geoBoundaries, ODbL, simplified to about 1 km) and the province is worked out here. Only its
+// name goes into the page address, as if the agent had chosen it.
+//
+// When location is already allowed this happens on its own, unless the address names a city (the
+// agent chose one). Otherwise a "Near me" button asks first; nothing asks on page load.
+(() => {
+  const KEY = 'emanet.near-city';
+  const remembered = () => {
+    try {
+      return window.sessionStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  };
+  // Everywhere in the app, "Vehicles" opens on the province found earlier in this visit.
+  const known = remembered();
+  if (known) {
+    for (const link of document.querySelectorAll('a[href="/hunts"]')) {
+      link.href = `/hunts?${new URLSearchParams({ city: known }).toString()}`;
+    }
+  }
+  const form = document.querySelector('form[data-hunts]');
+  const near = form?.querySelector('[data-near]');
+  if (!form || !near || !('geolocation' in navigator)) return;
+  const status = form.querySelector('[data-near-status]');
+  const field = form.elements.namedItem('city');
+  const tr = document.documentElement.lang === 'tr';
+  const explicit = new URL(window.location.href).searchParams.has('city');
+  const current = () => (field && 'value' in field ? field.value : '');
+  const tell = (text) => {
+    if (status) status.textContent = text;
+  };
+  const remember = (city) => {
+    try {
+      window.sessionStorage.setItem(KEY, city);
+    } catch {
+      // Private mode: it is worked out again next time.
+    }
+  };
+  const go = (city, replace) => {
+    const url = `/hunts?${new URLSearchParams({ city }).toString()}`;
+    if (replace) window.location.replace(url);
+    else window.location.assign(url);
+  };
+
+  // Ray casting over one ring of [lng*100, lat*100, …].
+  const inside = (x, y, ring) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [xi, yi, xj, yj] = [ring[i], ring[i + 1], ring[j], ring[j + 1]];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  // Off the simplified coast or on a border: the province with the nearest border point, if
+  // it is within about 10 km. Farther than that is outside Turkey.
+  const nearest = (x, y, provinces) => {
+    let best = null;
+    let distance = 10 * 10;
+    const k = Math.cos((y / 100) * (Math.PI / 180));
+    for (const [name, rings] of provinces) {
+      for (const ring of rings) {
+        for (let i = 0; i < ring.length; i += 2) {
+          const d = ((ring[i] - x) * k) ** 2 + (ring[i + 1] - y) ** 2;
+          if (d < distance) [best, distance] = [name, d];
+        }
+      }
+    }
+    return best;
+  };
+  const province = async (position) => {
+    const response = await fetch('/provinces.json');
+    if (!response.ok) return null;
+    const { provinces } = await response.json();
+    const x = position.coords.longitude * 100;
+    const y = position.coords.latitude * 100;
+    for (const [name, rings] of provinces)
+      if (rings.some((ring) => inside(x, y, ring))) return name;
+    return nearest(x, y, provinces);
+  };
+
+  const locate = (asked) => {
+    near.disabled = true;
+    if (asked) tell(tr ? 'Konumunuz bulunuyor…' : 'Finding where you are…');
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const city = await province(position).catch(() => null);
+        near.disabled = false;
+        if (!city) {
+          if (asked)
+            tell(tr ? 'Türkiye’de bir il bulunamadı.' : 'That isn’t in a province of Turkey.');
+          return;
+        }
+        remember(city);
+        if (city !== current()) go(city, !asked);
+        else if (asked) tell(tr ? `${city} içindesiniz.` : `You are in ${city}.`);
+      },
+      () => {
+        near.disabled = false;
+        if (asked) {
+          tell(
+            tr
+              ? 'Konum alınamadı. Bu site için konuma izin verin.'
+              : 'No location. Allow location for this site.',
+          );
+        }
+      },
+      // A province, not a doorstep: a rough, recent fix will do.
+      { enableHighAccuracy: false, maximumAge: 10 * 60 * 1000, timeout: 10000 },
+    );
+  };
+
+  near.hidden = false;
+  near.addEventListener('click', () => locate(true));
+  if (explicit) return;
+  if (known && known !== current()) {
+    go(known, true);
+    return;
+  }
+  if (known) return;
+  navigator.permissions
+    ?.query({ name: 'geolocation' })
+    .then((permission) => {
+      if (permission.state === 'granted') locate(false);
+      if (permission.state === 'denied') near.hidden = true;
+    })
+    .catch(() => {});
 })();
