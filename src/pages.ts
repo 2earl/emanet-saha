@@ -1038,10 +1038,36 @@ export function supportList(nav: Nav, list: Ticket[], noticeText: string | null)
   );
 }
 
+/**
+ * How soon questions like this one were answered lately (core's three-in-four time, last 30
+ * days), rounded up. Nothing when core has too few answers to say.
+ */
+export function answerTimeLine(p75: number | null, days: number): string {
+  if (p75 === null) return '';
+  const hours = Math.max(1, Math.ceil(p75 / 3600));
+  const within =
+    hours < 48
+      ? L(
+          hours === 1 ? 'within an hour' : `within ${String(hours)} hours`,
+          hours === 1 ? 'bir saat içinde' : `${String(hours)} saat içinde`,
+        )
+      : L(
+          `within ${String(Math.ceil(hours / 24))} days`,
+          `${String(Math.ceil(hours / 24))} gün içinde`,
+        );
+  return `<p class="hint" translate="no">${esc(
+    L(
+      `In the last ${String(days)} days, 3 in 4 questions got a first answer ${within}.`,
+      `Son ${String(days)} günde soruların 4’te 3’ü ${within} ilk yanıtını aldı.`,
+    ),
+  )}</p>`;
+}
+
 export function supportNew(
   nav: Nav,
   values: Record<string, string>,
   errorText: string | null,
+  answerTime = '',
 ): string {
   const options = Object.keys(CATEGORY_TEXT)
     .map(
@@ -1054,6 +1080,7 @@ export function supportNew(
     { ...nav, current: 'support' },
     `${crumbs([`<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a>`, `<span translate="no">${esc(L('New message', 'Yeni mesaj'))}</span>`])}
      <h1 translate="no">${esc(L('New message', 'Yeni mesaj'))}</h1>
+     ${answerTime}
      ${error(errorText)}
      <form method="post" action="/support/new" class="stack" enctype="multipart/form-data" translate="no">
        <label><span>${esc(L('What is it about?', 'Konu nedir?'))}</span> <select name="category">${options}</select></label>

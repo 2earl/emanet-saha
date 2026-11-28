@@ -271,6 +271,7 @@ export class FieldApi extends WorkerEntrypoint {
         attachments: files.map(({ id: fid, name, content_type, size }) => ({ id: fid, name, content_type, size })) }] });
     return ok({ id: tid });
   }
+  async supportAnswerTime() { return ok({ p75: 5 * 3600 + 60, days: 30 }); }
   async myTickets(id) { return ok([...s.tickets.values()].filter((t) => t.owner === id).map((t) => t.ticket)); }
   async myTicket(id, tid) {
     const t = s.tickets.get(tid);

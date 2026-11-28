@@ -826,12 +826,22 @@ export function createApp(now: () => number) {
     return c.html(pages.supportList(nav(c), list.ok ? list.value : [], done(c)));
   });
 
-  const newTicket = (
+  /** The answer-time line; empty before core has it, or if it fails. */
+  const answerTime = async (c: AppContext) => {
+    try {
+      const result = await core(c.env).supportAnswerTime();
+      return result.ok ? pages.answerTimeLine(result.value.p75, result.value.days) : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const newTicket = async (
     c: AppContext,
     values: Record<string, string>,
     error: string | null,
     status: 200 | 422 = 200,
-  ) => c.html(pages.supportNew(nav(c), values, error), status);
+  ) => c.html(pages.supportNew(nav(c), values, error, await answerTime(c)), status);
 
   app.get('/support/new', (c) =>
     // `about` is what the question is about (a payment, a vehicle): it starts the subject.
