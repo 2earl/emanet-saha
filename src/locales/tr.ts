@@ -271,7 +271,7 @@ export const tr: Catalog = {
     'Your account can’t do this now.': 'Hesabınız şu anda bunu yapamaz.',
     'Enter your first and last name, as on your ID card.':
       'Kimlik kartınızdaki gibi adınızı ve soyadınızı girin.',
-    'Enter the city you work in.': 'Çalıştığınız şehri girin.',
+    'Choose the province you work in.': 'Çalıştığınız ili seçin.',
     'Enter a Turkish mobile number, like 0532 123 45 67.':
       '0532 123 45 67 gibi bir Türkiye cep telefonu numarası girin.',
     'That IBAN isn’t valid. It starts with TR and has 26 characters.':

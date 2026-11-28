@@ -1,3 +1,4 @@
+import { PROVINCES } from './provinces';
 import type {
   Acceptance,
   AgentDocument,
@@ -234,6 +235,20 @@ const TAX_LABEL: Record<TaxProfile, string> = {
   company: 'Company',
 };
 
+/**
+ * The province the agent works in, chosen from the 81 (its vehicle list starts there). A value
+ * not in the list (written before the list) stays offered so the form never loses it.
+ */
+function cityField(city: string, locked: boolean): string {
+  if (locked) {
+    return `<label>City you work in <input name="city" required maxlength="40" value="${attr(city)}" readonly></label>`;
+  }
+  const options = [...(city && !PROVINCES.includes(city) ? [city] : []), ...PROVINCES]
+    .map((name) => `<option${name === city ? ' selected' : ''}>${esc(name)}</option>`)
+    .join('');
+  return `<label>City you work in <select name="city" required autocomplete="address-level1" translate="no"><option value="">${esc(L('Choose a province', 'İl seçin'))}</option>${options}</select></label>`;
+}
+
 function profileFields(values: Record<string, string>, locked: boolean): string {
   const lockedAttr = locked ? ' readonly' : '';
   return `<label>Full name, as on your ID card <input name="legal_name" required maxlength="120" autocomplete="name" value="${attr(values.legal_name ?? '')}"${lockedAttr}></label>
@@ -248,7 +263,7 @@ function profileFields(values: Record<string, string>, locked: boolean): string 
     }
     <label><span translate="no">${esc(L('Home address', 'İkamet adresi'))}</span> <input name="address" required minlength="10" maxlength="300" autocomplete="street-address" value="${attr(values.address ?? '')}">
       <span class="hint" translate="no">${esc(L('As on your population register extract. Tax law wants it on the document for a payment to you.', 'Nüfus kayıt örneğinizdeki gibi. Vergi mevzuatı, size yapılan ödemenin belgesinde yer almasını ister.'))}</span></label>
-    <label>City you work in <input name="city" required maxlength="40" autocomplete="address-level1" value="${attr(values.city ?? '')}"${lockedAttr}></label>
+    ${cityField(values.city ?? '', locked)}
     <label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(values.phone ?? '')}"></label>
     <label>IBAN in your own name <input name="iban" required maxlength="40" autocomplete="off" spellcheck="false" value="${attr(values.iban ?? '')}"></label>
     <fieldset${locked ? ' disabled' : ''}><legend>How you are paid</legend>

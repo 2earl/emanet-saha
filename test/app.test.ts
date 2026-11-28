@@ -99,6 +99,9 @@ describe('joining', () => {
     expect(await wrong.text()).toContain('isn’t the code we sent');
     const confirmed = await post('/apply/email/confirm', cookie, { code: '123456' });
     expect(confirmed.headers.get('Location')).toBe('/apply?done=email_confirmed#about');
+    // The city is one of the 81 provinces, chosen from a list.
+    expect(codePage).toContain('<select name="city" required');
+    expect(codePage).toContain('<option>Şanlıurfa</option>');
     // Step 2: details, with the ID number.
     const details = {
       legal_name: 'Ayşe Yılmaz',
