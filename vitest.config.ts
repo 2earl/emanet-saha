@@ -309,7 +309,9 @@ export class FieldApi extends WorkerEntrypoint {
         net_kurus: 400000, status: 'sent', document_kind: 'gider_pusulasi', document_no: 'GP-2026-000004', created_at: now() - 86400, updated_at: now() - 3600 },
       { id: 'po-2', plate: '06AB124', gross_kurus: 500000, kdv_kurus: 100000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
         net_kurus: 500000, status: 'ready', document_kind: 'e_smm', document_no: s.docs?.get('po-2') ?? null, created_at: now() - 86400, updated_at: now() - 3600 }],
-      pending_kurus: 500000, paid_kurus: 500000 });
+      pending_kurus: 500000, paid_kurus: 500000,
+      years: [{ year: '2026', payouts: 3, gross_kurus: 1500000, kdv_kurus: 100000, withholding_kurus: 200000, net_kurus: 1400000, unregistered_gross_kurus: 6000000 }],
+      unregistered_limit_kurus: 5000000 });
   }
   async payoutDocument(id, payoutId) {
     const bill_to = { name: '2earl Teknoloji A.Ş.', address: 'Örnek Cad. No:2 İstanbul', taxOffice: 'Kadıköy', vkn: '1111111111' };

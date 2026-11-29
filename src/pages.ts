@@ -1412,10 +1412,38 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
                 </li>`,
               )
               .join('')}</ul>
+            ${yearTable(e)}
             <p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>
             ${steps}`
      }`,
   );
+}
+
+/**
+ * Each calendar year in totals, for the agent's own records or tax return, and the accountant's
+ * warning when payments on a gider pusulası pass the yearly limit.
+ */
+function yearTable(e: Earnings): string {
+  const years = e.years ?? [];
+  if (years.length === 0) return '';
+  const limit = e.unregistered_limit_kurus ?? 0;
+  const now = years[0];
+  const over = limit > 0 && now !== undefined && now.unregistered_gross_kurus > limit;
+  return `<section translate="no">
+      <h2 class="section-title">${esc(L('By year', 'Yıllara göre'))}</h2>
+      ${
+        over
+          ? `<p class="error" role="status">${esc(L(`In ${now.year} you have earned more on gider pusulası than the limit Emanet’s accountant set (${lira(limit).replace(/<[^>]+>/g, '')}). Consider registering for tax: talk to a tax adviser. Your payments go on; from then on you would issue your own e-Fatura or e-SMM.`, `${now.year} yılında gider pusulasıyla kazancınız Emanet’in mali müşavirinin belirlediği sınırı (${lira(limit).replace(/<[^>]+>/g, '')}) aştı. Vergi mükellefiyeti açmayı düşünün: bir mali müşavire danışın. Ödemeleriniz sürer; o andan itibaren kendi e-Faturanızı veya e-SMM’nizi düzenlersiniz.`))}</p>`
+          : ''
+      }
+      <div class="table-wrap"><table><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
+        .map(
+          (y) =>
+            `<tr><td>${data(y.year)}</td><td class="num">${String(y.payouts)}</td><td class="num">${lira(y.gross_kurus)}</td><td class="num">${lira(y.kdv_kurus)}</td><td class="num">${lira(y.withholding_kurus)}</td><td class="num">${lira(y.net_kurus)}</td></tr>`,
+        )
+        .join('')}</tbody></table></div>
+      <p class="hint">${esc(L('By the year each fee was booked (the delivery). The withholding was declared and paid by Emanet.', 'Her ücretin kaydedildiği yıla (teslim) göre. Stopajı Emanet beyan etti ve ödedi.'))}</p>
+    </section>`;
 }
 
 /** Emanet's details, for the agent's own e-Fatura or e-SMM. */
