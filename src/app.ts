@@ -16,6 +16,7 @@ import {
   DOCUMENT_KINDS,
   TAX_PROFILES,
   core,
+  type AgentJourney,
   type AgentProfile,
   type EvidenceKind,
   type HuntArea,
@@ -92,6 +93,10 @@ const ERROR_TEXT: Record<string, string> = {
     'That’s as many codes as one day allows. Try again tomorrow, or write to iletisim@emanet.dev.',
   email_not_verified: 'Confirm your email address first.',
   already_submitted: 'Your application is already sent.',
+  invalid_call_note: 'Write when suits you, in a few words (5 to 300 characters).',
+  call_time_passed:
+    'The time has passed. Ask for another time with the form below, or write to support.',
+  no_call_booked: 'There is no proposed time to answer.',
   terms_changed: 'The rules have changed. Read them again and accept them.',
   no_payout_rule: 'Vehicles can’t be shown right now. Try again later.',
   not_huntable: 'This vehicle can’t be looked for any more.',
@@ -126,7 +131,9 @@ const DONE: Record<string, string> = {
   saved: 'Saved.',
   code_sent: 'We sent a six-digit code. It is valid for 15 minutes.',
   email_confirmed: 'Email address confirmed.',
-  submitted: 'Sent. We’ll call you for the identity check.',
+  submitted: 'Sent. We verify your documents, then propose a time for the video call.',
+  call_confirmed: 'Thank you. We call you at that time.',
+  call_asked: 'Sent. We will propose a new time.',
   released: 'Given up. Someone else can look for it now.',
   uploaded: 'Uploaded.',
   already: 'This photo was already uploaded.',
@@ -497,7 +504,10 @@ export function createApp(now: () => number) {
     errorCode: string | null,
     pendingEmail: string | null = null,
   ) => {
-    const documents = await core(c.env).documents(uid(c));
+    const [documents, journey] = await Promise.all([
+      core(c.env).documents(uid(c)),
+      core(c.env).journey(uid(c)),
+    ]);
     const doneKey = c.req.query('done') ?? '';
     return pages.apply(
       nav(c),
@@ -513,6 +523,7 @@ export function createApp(now: () => number) {
       done(c) ? { text: done(c) ?? '', step: DONE_STEP[doneKey] ?? 'about' } : null,
       pendingEmail ?? (c.req.query('code') === '1' ? text(c.req.query('email')) : null),
       documents.ok ? documents.value : [],
+      journey.ok ? journey.value : null,
     );
   };
 
@@ -603,16 +614,44 @@ export function createApp(now: () => number) {
     }
     const file = await readDocument(form.file);
     if (!file.ok) return c.html(await applyPage(c, values, file.error), 422);
-    const stored = await storeDocument(c.env, uid(c), kind, barcode, file.value);
+    // A document we asked for again answers that request, so it goes back with the application.
+    const asked = await core(c.env).requests(uid(c));
+    const request = (asked.ok ? asked.value : []).find(
+      (r) => r.kind === 'document' && r.subject === kind && r.status === 'open',
+    );
+    const stored = await storeDocument(c.env, uid(c), kind, barcode, file.value, request?.id);
     if (!stored.ok) return c.html(await applyPage(c, values, stored.error), 422);
     return c.redirect('/apply?done=document#documents', 303);
   });
+
+  const statusPage = async (c: AppContext, error: string | null, status: 200 | 422 = 200) => {
+    let journey: AgentJourney | null = null;
+    try {
+      const found = await core(c.env).journey(uid(c));
+      if (found.ok) journey = found.value;
+    } catch {
+      journey = null;
+    }
+    return c.html(pages.waiting(nav(c), agent(c), journey, done(c), error), status);
+  };
 
   app.get('/status', (c) => {
     if (agent(c).status === 'active' || agent(c).status === 'applied') {
       return c.redirect(homeFor(agent(c)), 302);
     }
-    return c.html(pages.waiting(nav(c), agent(c)));
+    return statusPage(c, null);
+  });
+
+  /** The applicant answers the time staff proposed for the video call. */
+  app.post('/status/call', async (c) => {
+    const v = await formValues(c);
+    const reply = v.reply === 'another_time' ? 'another_time' : 'confirmed';
+    const result = await core(c.env).answerCall(uid(c), reply, v.note);
+    if (!result.ok) return statusPage(c, errorText(result.error), 422);
+    return c.redirect(
+      `/status?done=${reply === 'confirmed' ? 'call_confirmed' : 'call_asked'}`,
+      303,
+    );
   });
 
   app.get('/account', (c) =>

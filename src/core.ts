@@ -263,6 +263,14 @@ export interface FieldApi {
     input: { kind: string; file_ref: string; sha256: string; barcode: string; request_id?: string },
   ): Promise<Result<{ id: string }>>;
   requests(agentId: string): Promise<Result<AgentRequest[]>>;
+  /** Where the application stands, step by step (emanet-core src/journey.ts). */
+  journey(agentId: string): Promise<Result<AgentJourney>>;
+  /** Confirms the proposed call time, or asks for another with when suits them. */
+  answerCall(
+    agentId: string,
+    reply: 'confirmed' | 'another_time',
+    note?: string,
+  ): Promise<Result<{ reply: 'confirmed' | 'another_time' }>>;
   answerRequest(agentId: string, requestId: string, answer: string): Promise<Result<null>>;
   erasure(agentId: string): Promise<Result<ErasureView>>;
   requestErasure(agentId: string, note: string): Promise<Result<{ id: string; due_at: number }>>;
@@ -329,3 +337,44 @@ export interface FieldApi {
 }
 
 export const core = (env: Env): FieldApi => env.CORE as unknown as FieldApi;
+
+export const JOURNEY_STEPS = [
+  'email',
+  'details',
+  'documents',
+  'send',
+  'review',
+  'call',
+  'activate',
+] as const;
+export type JourneyStepKey = (typeof JOURNEY_STEPS)[number];
+export type JourneyPhase =
+  | 'email'
+  | 'details'
+  | 'documents'
+  | 'send'
+  | 'answer_requests'
+  | 'review'
+  | 'book_call'
+  | 'reply_call'
+  | 'make_call'
+  | 'rebook_call'
+  | 'activate'
+  | 'active'
+  | 'closed';
+
+export interface AgentJourney {
+  steps: { key: JourneyStepKey; owner: 'agent' | 'staff'; state: 'done' | 'now' | 'todo' }[];
+  phase: JourneyPhase;
+  turn: 'agent' | 'staff' | null;
+  call: {
+    at: number | null;
+    booked_at: number | null;
+    reply: 'confirmed' | 'another_time' | null;
+    reply_note: string | null;
+    replied_at: number | null;
+  };
+  call_result: 'passed' | 'failed' | 'review' | null;
+  requests_open: number;
+  requests_answered: number;
+}

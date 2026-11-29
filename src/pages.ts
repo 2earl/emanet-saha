@@ -3,6 +3,9 @@ import { PROVINCES } from './provinces';
 import type {
   Acceptance,
   AgentDocument,
+  AgentJourney,
+  JourneyPhase,
+  JourneyStepKey,
   AgentRequest,
   AgreementBundle,
   AgreementText,
@@ -504,6 +507,7 @@ export function apply(
   /** The address a code was just mailed to, while the agent types the code. */
   pendingEmail: string | null = null,
   documents: AgentDocument[] = [],
+  journey: AgentJourney | null = null,
 ): string {
   const hasEmail = Boolean(profile.email);
   const hasDetails = Boolean(
@@ -552,7 +556,7 @@ export function apply(
         )
         .join('')}
     </ol>
-    <p class="hint" translate="no">${esc(L(`${String(progress)} of 4 steps done. Everything you save is kept; you can stop and come back.`, `4 adımdan ${String(progress)} tanesi tamam. Kaydettiğiniz her şey saklanır; ara verip geri dönebilirsiniz.`))}</p>`;
+    <p class="hint" translate="no">${esc(L(`${String(progress)} of your 4 steps done; then 3 are ours, below. Everything you save is kept; you can stop and come back.`, `Sizin 4 adımınızdan ${String(progress)} tanesi tamam; ardından 3 adım bizde, aşağıda. Kaydettiğiniz her şey saklanır; ara verip geri dönebilirsiniz.`))}</p>`;
   const email = hasEmail
     ? `<p>${data(profile.email ?? '')}</p>`
     : pendingEmail
@@ -581,7 +585,7 @@ export function apply(
          ? `<div class="callout returned" translate="no">${icon('info')}<div><strong>${esc(L('We need one thing corrected', 'Bir düzeltme gerekiyor'))}</strong><p>${esc(profile.review_note)}</p><p class="hint">${esc(L('Correct your details below and send the application again. Nothing you entered is lost.', 'Bilgilerinizi aşağıda düzeltip başvurunuzu yeniden gönderin. Girdiğiniz hiçbir şey kaybolmadı.'))}</p>${profile.requests_open ? `<p><a class="button secondary" href="/requests">${esc(L('See what we asked for', 'Sizden istenenleri görün'))}</a></p>` : ''}</div></div>`
          : ''
      }
-     <p class="lede" translate="no">${esc(L('Four steps here, then a short video call with your ID card. One person, one account.', 'Burada dört adım, ardından kimlik kartınızla kısa bir görüntülü görüşme. Bir kişi, bir hesap.'))}</p>
+     <p class="lede" translate="no">${esc(L('Seven steps in order: four here, then we check your documents, agree a time for a short video call with you, and open your account. One person, one account.', 'Sırayla yedi adım: dördü burada; ardından belgelerinizi kontrol ederiz, sizinle kısa bir görüntülü görüşme saati belirleriz ve hesabınızı açarız. Bir kişi, bir hesap.'))}</p>
      ${map}
      ${step('email', 'Your email address', hasEmail, email)}
      ${step(
@@ -615,11 +619,15 @@ export function apply(
            : `<p class="panel" translate="no">${esc(!hasEmail ? L('Confirm your email address and save your details first.', 'Önce e-posta adresinizi doğrulayın ve bilgilerinizi kaydedin.') : !hasDetails ? L('Save your details, with your address, first.', 'Önce bilgilerinizi adresinizle birlikte kaydedin.') : L('Upload both documents first.', 'Önce iki belgeyi de yükleyin.'))}</p>`,
      )}
      <h2>What happens next</h2>
-     <ol class="rules">
-       <li>We call you on a video call. Have your Turkish ID card with you: we compare it with what you entered. We keep no picture of it.</li>
-       <li>We check that the IBAN is in your own name.</li>
+     ${
+       journey
+         ? journeyList(profile, journey, 4)
+         : `<ol class="rules">
+       <li>We verify your documents at e-Devlet.</li>
+       <li>We propose a time for a video call; you confirm it here. Have your ID card and your bank’s app with you.</li>
        <li>Then your account is active and you can look for vehicles.</li>
-     </ol>`,
+     </ol>`
+     }`,
   );
 }
 
@@ -631,26 +639,201 @@ const STATUS_TEXT: Record<AgentProfile['status'], string> = {
   banned: 'Closed',
 };
 
-export function waiting(nav: Nav, profile: AgentProfile): string {
-  const tracker = `<div translate="no">
-      <ol class="tracker">
-        <li class="done">${icon('check')}<div><strong>${esc(L('Application sent', 'Başvuru gönderildi'))}</strong><span>${esc(L('We have your details and the rules you accepted.', 'Bilgileriniz ve kabul ettiğiniz kurallar bize ulaştı.'))}</span></div></li>
-        <li class="now">${icon('phone')}<div><strong>${esc(L('Video call', 'Görüntülü görüşme'))}</strong><span>${esc(L('We call you, you show your ID card, and we check that the IBAN is in your name. The email we sent says by when.', 'Sizi ararız, kimlik kartınızı gösterirsiniz ve IBAN’ın sizin adınıza olduğunu kontrol ederiz. Ne zamana kadar arayacağımız gönderdiğimiz e-postada yazıyor.'))}</span></div></li>
-        <li>${icon('car')}<div><strong>${esc(L('You start', 'Başlarsınız'))}</strong><span>${esc(L('Once approved you get an email and can see the vehicles in your city.', 'Onaylandığında e-posta alırsınız ve şehrinizdeki araçları görebilirsiniz.'))}</span></div></li>
-      </ol>
-      <div class="panel"><h2>${esc(L('Have ready for the call', 'Görüşme için hazır bulundurun'))}</h2>
-        <ul>
-          <li>${esc(L('Your Turkish ID card.', 'T.C. kimlik kartınız.'))}</li>
-          <li>${esc(L('A quiet, well-lit place and a working camera.', 'Sessiz, aydınlık bir ortam ve çalışan bir kamera.'))}</li>
-          <li>${esc(L('Your bank’s app, to show the IBAN is in your own name.', 'IBAN’ın kendi adınıza olduğunu göstermek için bankanızın uygulaması.'))}</li>
-        </ul>
-      </div>
-    </div>`;
+// ---- The way in, from the applicant's side (emanet-core src/journey.ts) ---------------------------
+
+const STEP_NAME: Record<JourneyStepKey, [string, string]> = {
+  email: ['Your email address', 'E-posta adresiniz'],
+  details: ['About you', 'Bilgileriniz'],
+  documents: ['Your e-Devlet documents', 'e-Devlet belgeleriniz'],
+  send: ['Rules and send', 'Kurallar ve gönderim'],
+  review: ['We check your documents', 'Belgelerinizi kontrol ediyoruz'],
+  call: ['Video call', 'Görüntülü görüşme'],
+  activate: ['Your account is opened', 'Hesabınız açılır'],
+};
+
+const WEEKDAYS: [string, string][] = [
+  ['Sunday', 'Pazar'],
+  ['Monday', 'Pazartesi'],
+  ['Tuesday', 'Salı'],
+  ['Wednesday', 'Çarşamba'],
+  ['Thursday', 'Perşembe'],
+  ['Friday', 'Cuma'],
+  ['Saturday', 'Cumartesi'],
+];
+
+/** A call's time as people say it: "Perşembe 03.12.2026 14:30", in Turkey's time. */
+export function callWhen(unix: number): string {
+  const weekday = WEEKDAYS[new Date((unix + 3 * 3600) * 1000).getUTCDay()] ?? ['', ''];
+  return `<time translate="no" datetime="${isoTurkey(unix)}">${esc(`${L(...weekday)} ${dateTimeText(unix)}`)}</time>`;
+}
+
+/** Whose move, in the applicant's words. */
+function turnText(j: AgentJourney): string {
+  const at = j.call.at;
+  const texts: Partial<Record<JourneyPhase, string>> = {
+    review: L(
+      'We are verifying your documents at e-Devlet. If we need anything, we email you.',
+      'Belgelerinizi e-Devlet’te doğruluyoruz. Bir şey gerekirse size e-postayla yazarız.',
+    ),
+    book_call: L(
+      'Your documents are verified. We will propose a time for the video call.',
+      'Belgeleriniz doğrulandı. Görüntülü görüşme için size bir saat önereceğiz.',
+    ),
+    reply_call: L(
+      'Your move: answer the time we proposed.',
+      'Sıra sizde: önerdiğimiz saati yanıtlayın.',
+    ),
+    make_call: L('Your video call is set.', 'Görüntülü görüşmeniz ayarlandı.'),
+    rebook_call: L('We will propose a new time.', 'Size yeni bir saat önereceğiz.'),
+    activate: L(
+      'The call is done. We are opening your account; you get an email.',
+      'Görüşme tamam. Hesabınızı açıyoruz; e-posta alacaksınız.',
+    ),
+  };
+  const text = texts[j.phase] ?? '';
+  return `${esc(text)}${j.phase === 'make_call' && at !== null ? ` ${callWhen(at)}` : ''}`;
+}
+
+function callAnswerForms(j: AgentJourney): string {
+  const another = (
+    summary: string,
+  ) => `<details class="call-change"${j.phase === 'reply_call' ? '' : ''}>
+      <summary>${esc(summary)}</summary>
+      <form method="post" action="/status/call" class="stack">
+        <input type="hidden" name="reply" value="another_time">
+        <label>${esc(L('When suits you?', 'Size ne zaman uyar?'))} <textarea name="note" required minlength="5" maxlength="300" rows="3" placeholder="${esc(L('For example: weekdays after 18:00, or Saturday morning', 'Örneğin: hafta içi 18:00 sonrası ya da cumartesi sabah'))}"></textarea></label>
+        <div><button class="secondary" type="submit">${esc(L('Ask for another time', 'Başka bir saat iste'))}</button></div>
+      </form>
+    </details>`;
+  if (j.phase === 'reply_call' && j.call.at !== null) {
+    return `<p>${esc(L('We propose:', 'Önerdiğimiz saat:'))} <strong>${callWhen(j.call.at)}</strong></p>
+      <form method="post" action="/status/call" class="actions">
+        <input type="hidden" name="reply" value="confirmed">
+        <button type="submit">${esc(L('This time suits me', 'Bu saat bana uygun'))}</button>
+      </form>
+      ${another(L('This time doesn’t suit me', 'Bu saat bana uymuyor'))}`;
+  }
+  return another(L('The time no longer suits me', 'Bu saat artık bana uymuyor'));
+}
+
+const READY_FOR_CALL = () => `<ul>
+    <li>${esc(L('Your Turkish ID card.', 'T.C. kimlik kartınız.'))}</li>
+    <li>${esc(L('Your bank’s app, to show the IBAN is in your own name.', 'IBAN’ın kendi adınıza olduğunu göstermek için bankanızın uygulaması.'))}</li>
+    <li>${esc(L('A quiet, well-lit place and a working camera.', 'Sessiz, aydınlık bir ortam ve çalışan bir kamera.'))}</li>
+  </ul>`;
+
+function stepText(
+  key: JourneyStepKey,
+  state: 'done' | 'now' | 'todo',
+  p: AgentProfile,
+  j: AgentJourney,
+): string {
+  switch (key) {
+    case 'email':
+      return p.email ? data(p.email) : '';
+    case 'details':
+      return esc(
+        L(
+          'Name, ID number, contact and bank details.',
+          'Ad, kimlik numarası, iletişim ve banka bilgileri.',
+        ),
+      );
+    case 'documents':
+      return esc(
+        L(
+          'Criminal record and population register extract.',
+          'Adli sicil kaydı ve nüfus kayıt örneği.',
+        ),
+      );
+    case 'send':
+      return p.submitted_at ? `${esc(L('Sent', 'Gönderildi'))} ${clock(p.submitted_at)}` : '';
+    case 'review':
+      return esc(
+        state === 'done'
+          ? L('Both documents are verified.', 'İki belge de doğrulandı.')
+          : L(
+              'We verify each document at e-Devlet by its barcode, then delete the file. If one can’t be used, we tell you what to upload and the application comes back to you.',
+              'Her belgeyi barkoduyla e-Devlet’te doğrular, ardından dosyayı sileriz. Biri kullanılamazsa neyi yükleyeceğinizi yazarız ve başvuru size döner.',
+            ),
+      );
+    case 'call':
+      if (state === 'todo')
+        return esc(
+          L(
+            `Once your documents are verified we propose a time. You confirm it here, or ask for another. We call ${p.phone ?? ''}.`,
+            `Belgeleriniz doğrulanınca bir saat öneririz. Burada onaylar ya da başka bir saat istersiniz. ${p.phone ?? ''} numaranızı ararız.`,
+          ),
+        );
+      if (state === 'done') return esc(L('Done.', 'Tamamlandı.'));
+      if (j.phase === 'book_call')
+        return `<p>${esc(L('We email you the time we propose, and it shows here.', 'Önerdiğimiz saati e-postayla göndeririz; burada da görünür.'))}</p><h4>${esc(L('Have ready for the call', 'Görüşme için hazır bulundurun'))}</h4>${READY_FOR_CALL()}`;
+      if (j.phase === 'rebook_call')
+        return j.call.at === null && j.call_result === 'failed'
+          ? `<p>${esc(L('The call couldn’t be completed. We will propose a new time.', 'Görüşme tamamlanamadı. Size yeni bir saat önereceğiz.'))}</p>`
+          : `<p>${esc(L('You wrote what suits you:', 'Size uyan zamanı yazdınız:'))}</p><blockquote>${esc(j.call.reply_note ?? '')}</blockquote><p>${esc(L('We will propose a new time by email and here.', 'Yeni saati e-postayla ve burada önereceğiz.'))}</p>`;
+      if (j.phase === 'make_call' && j.call.at !== null)
+        return `<p>${esc(L('You confirmed:', 'Onayladığınız saat:'))} <strong>${callWhen(j.call.at)}</strong>. ${esc(L(`We call ${p.phone ?? ''} on a video call.`, `${p.phone ?? ''} numaranızı görüntülü ararız.`))}</p><h4>${esc(L('Have ready for the call', 'Görüşme için hazır bulundurun'))}</h4>${READY_FOR_CALL()}${callAnswerForms(j)}`;
+      return callAnswerForms(j);
+    case 'activate':
+      return esc(
+        L(
+          'You get an email, and you can see the vehicles in your city.',
+          'E-posta alırsınız ve şehrinizdeki araçları görebilirsiniz.',
+        ),
+      );
+  }
+}
+
+/** The seven steps, from `from` on (the application page shows only what comes after it). */
+export function journeyList(p: AgentProfile, j: AgentJourney, from = 0): string {
+  return `<ol class="journey" translate="no"${from ? ` style="counter-reset: journey ${String(from)}"` : ''}>${j.steps
+    .slice(from)
+    .map((step) => {
+      const owner =
+        step.owner === 'agent'
+          ? L('You', 'Siz')
+          : step.key === 'call'
+            ? L('You and Emanet', 'Siz ve Emanet')
+            : 'Emanet';
+      const mine = step.owner === 'agent' || (step.key === 'call' && j.phase === 'reply_call');
+      const state =
+        step.state === 'done'
+          ? L('Done', 'Tamam')
+          : step.state === 'now'
+            ? L('Now', 'Şimdi')
+            : L('Later', 'Sonra');
+      return `<li class="${step.state}"${step.state === 'now' ? ' aria-current="step"' : ''}>
+        <div class="journey-head"><h3>${esc(L(...STEP_NAME[step.key]))}</h3><span class="journey-owner${mine ? ' yours' : ''}">${esc(owner)}</span><span class="visually-hidden">${esc(state)}</span></div>
+        <div class="journey-body">${stepText(step.key, step.state, p, j)}</div>
+      </li>`;
+    })
+    .join('')}</ol>`;
+}
+
+export function waiting(
+  nav: Nav,
+  profile: AgentProfile,
+  journey: AgentJourney | null = null,
+  noticeText: string | null = null,
+  errorText: string | null = null,
+): string {
+  if (profile.status === 'kyc_pending' && journey) {
+    return layout(
+      STATUS_TEXT.kyc_pending,
+      nav,
+      `<div translate="no">
+        <h1>${esc(L('Your application', 'Başvurunuz'))}</h1>
+        ${notice(noticeText)}${error(errorText)}
+        <p class="journey-turn ${journey.turn === 'agent' ? 'yours' : 'theirs'}">${icon(journey.turn === 'agent' ? 'arrow' : 'clock')}<span>${turnText(journey)}</span></p>
+        ${journeyList(profile, journey)}
+        <p><a href="/account">${esc(L('Change your phone number or IBAN', 'Telefon numaranızı ya da IBAN’ınızı değiştirin'))}</a></p>
+      </div>`,
+    );
+  }
   const body =
     profile.status === 'kyc_pending'
       ? `<h1>We’ll call you</h1>
-         <p class="lede">Someone from 2earl will call ${data(profile.phone ?? '')} for a short video call. Have your Turkish ID card ready. We check that the IBAN is in your name, then you can start.</p>
-         ${tracker}
+         <p class="lede">We verify your documents, then propose a time for a short video call to ${data(profile.phone ?? '')}. Have your Turkish ID card ready.</p>
          <p><a href="/account">Change your phone number or IBAN</a></p>`
       : profile.status === 'suspended'
         ? `<h1>Your account is suspended</h1><p class="lede">You can’t hold vehicles at the moment. 2earl will contact you.</p>

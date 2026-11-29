@@ -4476,3 +4476,153 @@ h2.section-title {
   margin: 0;
   text-align: left;
 }
+
+/* ==================================================================================================
+   Joining, step by step (2026-11-29). Emanet Saha and Emanet Merkez draw the same seven steps:
+   a numbered line, done steps ticked in green, the step in hand ringed and opened as a card.
+   ================================================================================================== */
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: journey;
+}
+.journey > li {
+  counter-increment: journey;
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: 0.85rem;
+  padding-bottom: 1.1rem;
+}
+.journey > li::before {
+  content: counter(journey);
+  grid-row: 1 / span 2;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  box-sizing: border-box;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 0.9rem/1 var(--display);
+}
+.journey > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 2rem;
+  bottom: 0;
+  left: calc(1rem - 1px);
+  width: 2px;
+  background: var(--rule);
+}
+.journey > li.done::before {
+  content: '✓';
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--on-status);
+}
+.journey > li.done:not(:last-child)::after {
+  background: var(--good);
+}
+.journey > li.now::before {
+  border-color: var(--vermilion);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 0 0 4px var(--brand-tint);
+}
+.journey-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  min-height: 2rem;
+}
+.journey-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.journey > li.todo .journey-head h3 {
+  color: var(--muted);
+  font-weight: 500;
+}
+.journey-owner,
+.turn {
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.journey > li.now .journey-owner.yours,
+.turn.yours {
+  border-color: transparent;
+  background: var(--brand-tint);
+  color: var(--fg);
+}
+.journey-body {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.journey-body > :first-child {
+  margin-top: 0;
+}
+.journey-body > :last-child {
+  margin-bottom: 0;
+}
+.journey > li.now .journey-body {
+  margin-top: 0.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--fg);
+}
+.journey-body .panel {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.journey-turn {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0 0 1.1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--brand-tint);
+  font-weight: 600;
+}
+.journey-turn.theirs {
+  background: var(--surface-2);
+  font-weight: 500;
+}
+.journey-turn > .icon {
+  flex: none;
+}
+.journey-body blockquote {
+  margin: 0.5rem 0 1rem;
+  padding: 0.5rem 0.9rem;
+  border-left: 3px solid var(--rule);
+  background: var(--surface-2);
+}
+.call-change {
+  margin-top: 0.75rem;
+}
+.call-change > summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+}
+.call-change[open] > summary {
+  margin-bottom: 0.6rem;
+}
