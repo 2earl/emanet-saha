@@ -174,7 +174,7 @@ export class FieldApi extends WorkerEntrypoint {
     if (input.tckn === '10000000146') return fail('tckn_taken');
     if (input.tckn) { a.id_given = true; a.birth_year = input.birthYear; }
     Object.assign(a, { legal_name: input.legalName, city: input.city, phone: input.phone,
-      iban: input.iban.replace(/\\s/g, ''), tax_profile: input.taxProfile, vkn: input.vkn ?? null,
+      iban: input.iban.replace(/\\s/g, ''), tax_profile: input.taxProfile, tax_regime: input.taxRegime ?? null, vkn: input.vkn ?? null,
       address: input.address ?? a.address ?? null });
     return ok(null);
   }
@@ -304,8 +304,21 @@ export class FieldApi extends WorkerEntrypoint {
   }
   async earnings(id) {
     return ok({ payouts: [{ id: 'po-1', plate: '06AB123', gross_kurus: 500000, withholding_kurus: 0,
-      net_kurus: 500000, status: 'sent', created_at: now() - 86400, updated_at: now() - 3600 }],
-      pending_kurus: 0, paid_kurus: 500000 });
+      net_kurus: 500000, status: 'sent', created_at: now() - 86400, updated_at: now() - 3600 },
+      { id: 'po-2', plate: '06AB124', gross_kurus: 500000, kdv_kurus: 100000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
+        net_kurus: 500000, status: 'ready', document_kind: 'e_smm', document_no: s.docs?.get('po-2') ?? null, created_at: now() - 86400, updated_at: now() - 3600 }],
+      pending_kurus: 500000, paid_kurus: 500000 });
+  }
+  async payoutDocument(id, payoutId) {
+    if (payoutId !== 'po-2') return fail('not_found');
+    return ok({ bill_to: { name: '2earl Teknoloji A.Ş.', address: 'Örnek Cad. No:2 İstanbul', taxOffice: 'Kadıköy', vkn: '1111111111' } });
+  }
+  async recordPayoutDocument(id, payoutId, input) {
+    log('recordPayoutDocument', [id, payoutId, input]);
+    if (payoutId !== 'po-2') return fail('not_found');
+    if (!/^[A-Z0-9]{3}20\\d{11}$/.test(String(input.number).toUpperCase())) return fail('invalid_document_number');
+    s.docs = s.docs ?? new Map(); s.docs.set('po-2', String(input.number).toUpperCase());
+    return ok({ document_no: String(input.number).toUpperCase(), document_at: now() });
   }
   async openTicket(id, input) {
     log('openTicket', [id, input]);

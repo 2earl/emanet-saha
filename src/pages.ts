@@ -13,7 +13,7 @@ import type {
   ErasureView,
   InfoSubject,
 } from './core';
-import { BARCODED, DOCUMENT_KINDS } from './core';
+import { BARCODED, DOCUMENT_KINDS, TAX_CLASSES } from './core';
 import type {
   AgentProfile,
   ClaimDetails,
@@ -22,7 +22,7 @@ import type {
   Hunt,
   HuntArea,
   MyClaim,
-  TaxProfile,
+  TaxClass,
   TicketThread,
   Ticket,
 } from './core';
@@ -295,10 +295,43 @@ export function terms(nav: Nav): string {
 
 // ---- Joining ---------------------------------------------------------------------------------------
 
-const TAX_LABEL: Record<TaxProfile, string> = {
-  individual: 'Individual',
-  sole_trader: 'Sole trader (self-employed)',
-  company: 'Company',
+/** The five ways to be paid: what the agent is, and what that means for the payment. */
+const TAX_CLASS_TEXT: Record<TaxClass, () => [title: string, what: string]> = {
+  non_taxpayer: () => [
+    L('Not registered for tax', 'Vergi mükellefi değilim'),
+    L(
+      'Emanet issues an expense voucher (gider pusulası) and withholds income tax; you sign the voucher.',
+      'Emanet gider pusulası düzenler ve gelir vergisi stopajı keser; pusulayı siz imzalarsınız.',
+    ),
+  ],
+  esnaf_exempt: () => [
+    L('Small tradesperson with an esnaf muafiyeti belgesi', 'Esnaf muafiyeti belgem var'),
+    L(
+      'A gider pusulası, with the lower withholding for the exempt.',
+      'Gider pusulası düzenlenir; muaf esnaf için daha düşük oranda stopaj kesilir.',
+    ),
+  ],
+  commercial: () => [
+    L('Registered business (ticari kazanç)', 'Şahıs işletmem var (ticari kazanç)'),
+    L(
+      'You issue an e-invoice (e-Fatura or e-Arşiv) with VAT added; no withholding.',
+      'Siz KDV ekleyerek e-Fatura veya e-Arşiv fatura düzenlersiniz; stopaj kesilmez.',
+    ),
+  ],
+  professional: () => [
+    L('Self-employed professional (serbest meslek)', 'Serbest meslek erbabıyım'),
+    L(
+      'You issue an e-SMM with VAT added; Emanet withholds the income tax shown on it.',
+      'Siz KDV ekleyerek e-SMM düzenlersiniz; üzerinde görünen stopajı Emanet keser.',
+    ),
+  ],
+  company: () => [
+    L('Company', 'Şirket'),
+    L(
+      'Your company issues an e-Fatura with VAT added.',
+      'Şirketiniz KDV ekleyerek e-Fatura düzenler.',
+    ),
+  ],
 };
 
 /**
@@ -333,15 +366,14 @@ function profileFields(values: Record<string, string>, locked: boolean): string 
     <label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(values.phone ?? '')}"></label>
     <label>IBAN in your own name <input name="iban" required maxlength="40" autocomplete="off" spellcheck="false" value="${attr(values.iban ?? '')}"></label>
     <fieldset${locked ? ' disabled' : ''}><legend>How you are paid</legend>
-      ${(['individual', 'sole_trader', 'company'] as const)
-        .map(
-          (t) =>
-            `<label class="check"><input type="radio" name="tax_profile" value="${t}"${(values.tax_profile ?? 'individual') === t ? ' checked' : ''}> ${TAX_LABEL[t]}</label>`,
-        )
-        .join('')}
+      <p class="hint" translate="no">${esc(L('The amount shown for a vehicle is before VAT. Choose what you are for tax: it decides the document for each payment and what is withheld.', 'Araç için gösterilen tutar KDV hariçtir. Vergi durumunuzu seçin: her ödemenin belgesini ve kesintisini bu belirler.'))}</p>
+      ${TAX_CLASSES.map((t) => {
+        const [title, what] = TAX_CLASS_TEXT[t]();
+        return `<label class="check" translate="no"><input type="radio" name="tax_class" value="${t}"${(values.tax_class ?? 'non_taxpayer') === t ? ' checked' : ''}> <span><strong>${esc(title)}</strong><br><span class="hint">${esc(what)}</span></span></label>`;
+      }).join('')}
       <label>Tax number (VKN), if not an individual <input name="vkn" inputmode="numeric" maxlength="11" value="${attr(values.vkn ?? '')}"></label>
     </fieldset>
-    ${locked ? `<input type="hidden" name="tax_profile" value="${attr(values.tax_profile ?? 'individual')}"><input type="hidden" name="vkn" value="${attr(values.vkn ?? '')}">` : ''}`;
+    ${locked ? `<input type="hidden" name="tax_class" value="${attr(values.tax_class ?? 'non_taxpayer')}"><input type="hidden" name="vkn" value="${attr(values.vkn ?? '')}">` : ''}`;
 }
 
 export const profileValues = (p: AgentProfile): Record<string, string> => ({
@@ -350,6 +382,13 @@ export const profileValues = (p: AgentProfile): Record<string, string> => ({
   phone: p.phone ?? '',
   iban: p.iban ?? '',
   tax_profile: p.tax_profile,
+  tax_class:
+    p.tax_class ??
+    (p.tax_profile === 'company'
+      ? 'company'
+      : p.tax_profile === 'sole_trader'
+        ? 'commercial'
+        : 'non_taxpayer'),
   vkn: p.vkn ?? '',
   address: p.address ?? '',
   birth_year: p.birth_year ? String(p.birth_year) : '',
@@ -1378,7 +1417,59 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
   );
 }
 
-export function statement(nav: Nav, p: Earnings['payouts'][number], profile: AgentProfile): string {
+/** Emanet's details, for the agent's own e-Fatura or e-SMM. */
+export interface BillTo {
+  name: string;
+  address: string;
+  taxOffice: string;
+  vkn: string;
+}
+
+/**
+ * For an agent registered for VAT: the document to issue, to whom and for what, and where to
+ * enter its number. Until then the payment can't be sent.
+ */
+function documentAsk(
+  p: Earnings['payouts'][number],
+  billTo: BillTo | null,
+  error: string | null,
+): string {
+  const kind =
+    p.document_kind === 'e_smm'
+      ? L('an e-SMM', 'e-SMM')
+      : L('an e-Fatura or e-Arşiv invoice', 'e-Fatura veya e-Arşiv fatura');
+  if (p.document_no) {
+    return `<div class="panel"><p translate="no">${icon('check')} ${esc(L('Your document is recorded:', 'Belgeniz kayıtlı:'))} <strong>${data(p.document_no)}</strong></p></div>`;
+  }
+  if (p.status === 'sent' || p.status === 'cancelled') return '';
+  return `<section class="panel" id="document" translate="no">
+      <h2>${esc(L('Your document for this payment', 'Bu ödeme için belgeniz'))}</h2>
+      <p>${esc(L(`Issue ${kind} to Emanet with these amounts, then enter its number here. Without it the payment can’t be sent.`, `Emanet adına bu tutarlarla ${kind} düzenleyin, sonra numarasını buraya girin. Belge olmadan ödeme gönderilemez.`))}</p>
+      ${
+        billTo
+          ? `<dl class="facts"><dt>${esc(L('Bill to', 'Alıcı'))}</dt><dd>${data(billTo.name)}</dd><dt>${esc(L('Address', 'Adres'))}</dt><dd>${data(billTo.address)}</dd><dt>${esc(L('Tax office and number', 'Vergi dairesi ve no'))}</dt><dd>${data(`${billTo.taxOffice} · ${billTo.vkn}`)}</dd>
+             <dt>${esc(L('Fee before VAT', 'KDV hariç bedel'))}</dt><dd>${lira(p.gross_kurus)}</dd>
+             <dt>${esc(L('VAT', 'KDV'))}</dt><dd>${lira(p.kdv_kurus ?? 0)}</dd>
+             ${p.withholding_kurus > 0 ? `<dt>${esc(L('Income tax withheld', 'Gelir vergisi stopajı'))}</dt><dd>${lira(p.withholding_kurus)}${p.withholding_basis ? ` (${data(p.withholding_basis)})` : ''}</dd>` : ''}
+             <dt>${esc(L('Paid to you', 'Size ödenecek'))}</dt><dd><strong>${lira(p.net_kurus)}</strong></dd></dl>`
+          : `<p class="hint">${esc(L('Emanet’s billing details aren’t published yet. Ask us through Help.', 'Emanet’in fatura bilgileri henüz yayımlanmadı. Yardım’dan bize sorun.'))}</p>`
+      }
+      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+      <form method="post" action="/earnings/${attr(p.id)}/document" class="stack">
+        <label>${esc(L('Document number', 'Belge numarası'))} <input name="number" required maxlength="16" pattern="[A-Za-z0-9]{3}20[0-9]{11}" placeholder="ABC2026000000001" autocomplete="off" spellcheck="false"></label>
+        <label>${esc(L('Document date', 'Belge tarihi'))} <input name="date" type="date" required></label>
+        <div><button type="submit">${esc(L('Send the number', 'Numarayı gönder'))}</button></div>
+      </form>
+    </section>`;
+}
+
+export function statement(
+  nav: Nav,
+  p: Earnings['payouts'][number],
+  profile: AgentProfile,
+  billTo: BillTo | null = null,
+  error: string | null = null,
+): string {
   const day = (unix: number) => dateText(unix);
   const iban = profile.iban ? `TR•• •••• •••• •••• •••• ${profile.iban.slice(-4)}` : '—';
   const row = (label: string, value: string) =>
@@ -1392,14 +1483,17 @@ export function statement(nav: Nav, p: Earnings['payouts'][number], profile: Age
        ${row(L('Paid to', 'Alıcı'), data(profile.legal_name ?? '—'))}
        ${row('IBAN', data(iban))}
        ${row(L('Vehicle', 'Araç'), plate(p.plate))}
-       ${row(L('Gross', 'Brüt'), lira(p.gross_kurus))}
-       ${row(L('Withholding tax', 'Stopaj'), lira(p.withholding_kurus))}
+       ${row(L('Fee before VAT', 'KDV hariç bedel'), lira(p.gross_kurus))}
+       ${(p.kdv_kurus ?? 0) > 0 ? row(L('VAT', 'KDV'), lira(p.kdv_kurus ?? 0)) : ''}
+       ${row(L('Withholding tax', 'Stopaj'), `${lira(p.withholding_kurus)}${p.withholding_basis ? ` <span class="hint" translate="no">${esc(p.withholding_basis)}</span>` : ''}`)}
+       ${p.document_kind ? row(L('Document', 'Belge'), p.document_kind === 'gider_pusulasi' ? `${esc(L('Gider pusulası, issued by Emanet', 'Gider pusulası, Emanet düzenler'))}${p.document_no ? ` · ${data(p.document_no)}` : ''}` : `${esc(p.document_kind === 'e_smm' ? 'e-SMM' : 'e-Fatura')} · ${p.document_no ? data(p.document_no) : `<strong>${esc(L('not entered yet', 'henüz girilmedi'))}</strong>`}`) : ''}
        ${row(L('Net to you', 'Size net'), `<strong>${lira(p.net_kurus)}</strong>`)}
        ${row(L('Status', 'Durum'), PAYOUT_TEXT[p.status] ?? data(p.status))}
        ${row(L('Created', 'Oluşturuldu'), data(day(p.created_at)))}
        ${row(L('Last change', 'Son değişiklik'), data(day(p.updated_at)))}
        ${row(L('Reference', 'Referans'), data(p.id))}
      </dl></div>
+     ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error) : ''}
      <p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>
      <p class="hint noprint" translate="no">${esc(L('To keep a copy, use your browser’s Print and choose Save as PDF.', 'Kopyasını saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.'))}</p>
      <p class="noprint"><a href="/support/new?category=payment&amp;about=${encodeURIComponent(`${p.plate ?? ''} ${p.id}`.trim())}" translate="no">${esc(L('Question about this payment?', 'Bu ödemeyle ilgili sorunuz mu var?'))}</a></p>`,

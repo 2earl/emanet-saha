@@ -551,6 +551,25 @@ describe('finding a vehicle', () => {
     expect(prefilled).toContain('3 in 4 questions got a first answer within 6 hours');
     expect(statement).not.toContain('TR330006100519786457841326');
     expect((await request('/earnings/other', { headers: { Cookie: cookie } })).status).toBe(404);
+    // Registered for VAT: the agent's own e-SMM, to Emanet, with its number entered here.
+    const vat = await (await request('/earnings/po-2', { headers: { Cookie: cookie } })).text();
+    expect(vat).toContain('Your document for this payment');
+    expect(vat).toContain('2earl Teknoloji A.Ş.');
+    expect(vat).toContain('GVK 94/2-b');
+    const wrong = await post('/earnings/po-2/document', cookie, {
+      number: '1',
+      date: '2026-11-20',
+    });
+    expect(wrong.status).toBe(422);
+    expect(await wrong.text()).toContain('three characters, the year and nine digits');
+    const sent = await post('/earnings/po-2/document', cookie, {
+      number: 'abc2026000000009',
+      date: '2026-11-20',
+    });
+    expect(sent.headers.get('Location')).toBe('/earnings/po-2?done=document');
+    expect(
+      await (await request('/earnings/po-2', { headers: { Cookie: cookie } })).text(),
+    ).toContain('ABC2026000000009');
     const csv = await request('/earnings.csv', { headers: { Cookie: cookie } });
     expect(csv.headers.get('Content-Type')).toContain('text/csv');
     expect(csv.headers.get('Content-Disposition')).toContain('attachment');

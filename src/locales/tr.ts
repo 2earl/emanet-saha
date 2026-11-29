@@ -18,6 +18,17 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'That isn’t an e-document number: three characters, the year and nine digits, like ABC2026000000001.':
+      'Bu bir e-belge numarası değil: üç karakter, yıl ve dokuz rakam, ör. ABC2026000000001.',
+    'The document’s date must be on or after the delivery and not in the future.':
+      'Belge tarihi teslimden önce ve ileri bir tarih olamaz.',
+    'That document number is already used for another payment.':
+      'Bu belge numarası başka bir ödemede kullanılmış.',
+    'This payment is already sent; its document can’t change.':
+      'Bu ödeme gönderildi; belgesi değiştirilemez.',
+    'Emanet issues the document for this payment; there is nothing to enter.':
+      'Bu ödemenin belgesini Emanet düzenler; girmeniz gereken bir şey yok.',
+    ABC2026000000001: 'ABC2026000000001',
     'That’s as many codes as one day allows. Try again tomorrow, or write to iletisim@emanet.dev.':
       'Bir günde istenebilecek kod sayısına ulaştınız. Yarın yeniden deneyin ya da iletisim@emanet.dev adresine yazın.',
     'Account deleted': 'Hesap silindi',

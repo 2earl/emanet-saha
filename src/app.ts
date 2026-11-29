@@ -13,14 +13,18 @@ import {
   startSignIn,
 } from './auth';
 import {
+  CLASS_PROFILE,
   DOCUMENT_KINDS,
+  TAX_CLASSES,
   TAX_PROFILES,
   core,
   type AgentJourney,
   type AgentProfile,
   type EvidenceKind,
   type HuntArea,
+  type TaxClass,
   type TaxProfile,
+  type TaxRegime,
 } from './core';
 import { photoHash, readDocument, readPhoto, storeDocument, storeEvidence } from './evidence';
 import {
@@ -52,6 +56,14 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
 /** What an agent reads for each core error code. */
 const ERROR_TEXT: Record<string, string> = {
+  invalid_tax_regime: 'Choose how you are paid.',
+  invalid_document_number:
+    'That isn’t an e-document number: three characters, the year and nine digits, like ABC2026000000001.',
+  invalid_document_date:
+    'The document’s date must be on or after the delivery and not in the future.',
+  document_number_taken: 'That document number is already used for another payment.',
+  payout_closed: 'This payment is already sent; its document can’t change.',
+  no_agent_document: 'Emanet issues the document for this payment; there is nothing to enter.',
   not_found: 'This vehicle isn’t yours any more: the time ran out or it was given up.',
   agent_not_active: 'Your account can’t do this now.',
   invalid_name: 'Enter your first and last name, as on your ID card.',
@@ -474,9 +486,17 @@ export function createApp(now: () => number) {
     city: v.city ?? '',
     phone: v.phone ?? '',
     iban: v.iban ?? '',
-    taxProfile: (TAX_PROFILES.includes(v.tax_profile as TaxProfile)
-      ? v.tax_profile
-      : 'individual') as TaxProfile,
+    // The form offers five classes; an older form sent the profile alone.
+    ...(TAX_CLASSES.includes(v.tax_class as TaxClass)
+      ? {
+          taxProfile: CLASS_PROFILE[v.tax_class as TaxClass],
+          taxRegime: v.tax_class === 'company' ? null : (v.tax_class as TaxRegime),
+        }
+      : {
+          taxProfile: (TAX_PROFILES.includes(v.tax_profile as TaxProfile)
+            ? v.tax_profile
+            : 'individual') as TaxProfile,
+        }),
     vkn: v.vkn ? v.vkn : null,
     tckn: v.tckn ? v.tckn : null,
     birthYear: /^\d{4}$/.test(v.birth_year ?? '') ? Number(v.birth_year) : null,
@@ -955,7 +975,37 @@ export function createApp(now: () => number) {
     const e = unwrap(await core(c.env).earnings(uid(c)));
     const payout = e.payouts.find((p) => p.id === c.req.param('id'));
     if (!payout) return notFound(c);
-    return c.html(pages.statement(nav(c), payout, agent(c)));
+    return c.html(pages.statement(nav(c), payout, agent(c), await billTo(c, payout)));
+  });
+
+  /** Emanet's billing details, when this payment waits for the agent's own document. */
+  const billTo = async (c: AppContext, payout: { id: string; document_kind?: string | null }) => {
+    if (payout.document_kind !== 'e_smm' && payout.document_kind !== 'e_fatura') return null;
+    try {
+      const doc = await core(c.env).payoutDocument(uid(c), payout.id);
+      return doc.ok ? doc.value.bill_to : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // The agent's own e-Fatura or e-SMM: its number lets the payment be sent.
+  app.post('/earnings/:id/document', async (c) => {
+    const v = await formValues(c);
+    const result = await core(c.env).recordPayoutDocument(uid(c), c.req.param('id'), {
+      number: v.number ?? '',
+      date: v.date ?? '',
+    });
+    if (!result.ok) {
+      const e = unwrap(await core(c.env).earnings(uid(c)));
+      const payout = e.payouts.find((p) => p.id === c.req.param('id'));
+      if (!payout) return notFound(c);
+      return c.html(
+        pages.statement(nav(c), payout, agent(c), await billTo(c, payout), errorText(result.error)),
+        422,
+      );
+    }
+    return c.redirect(`/earnings/${c.req.param('id')}?done=document`, 303);
   });
 
   // ---- Support ----------------------------------------------------------------------------------
