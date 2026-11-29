@@ -272,6 +272,10 @@ export interface FieldApi {
     query: { city?: string; district?: string; limit?: number },
   ): Promise<Result<Hunt[]>>;
   huntAreas(agentId: string): Promise<Result<HuntArea[]>>;
+  /** Whether Emanet's emails to the agent are being refused. */
+  mailProblem(
+    agentId: string,
+  ): Promise<Result<{ address: string; code: string; since: number } | null>>;
   claim(agentId: string, vehicleId: string): Promise<Result<Claim>>;
   release(agentId: string, claimId: string): Promise<Result<null>>;
   claimDetails(agentId: string, claimId: string): Promise<Result<ClaimDetails>>;

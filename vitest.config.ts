@@ -204,6 +204,9 @@ export class FieldApi extends WorkerEntrypoint {
     const taken = [...s.claims.values()].some((c) => c.closed_at === null);
     return ok(!taken && (!query.city || query.city === 'İzmir') && (!query.district || query.district === 'Karşıyaka') ? [s.vehicle] : []);
   }
+  async mailProblem(id) {
+    return ok(id === 'active-bounced' ? { address: 'agent@bounce.example', code: 'E_RECIPIENT_SUPPRESSED', since: now() } : null);
+  }
   async huntAreas(id) {
     log('huntAreas', [id]);
     const taken = [...s.claims.values()].some((c) => c.closed_at === null);
