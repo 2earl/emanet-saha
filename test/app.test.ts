@@ -250,11 +250,20 @@ describe('home', () => {
     // The sections: a rail on a laptop, tabs on a phone, both with Home.
     expect(empty).toContain('class="tabbar"');
     expect(empty).toMatch(/href="\/home" aria-current="page"/);
+    // A new agent sees how a find goes, until they put it away or take a first vehicle.
+    expect(empty).toContain('Your first vehicle, step by step');
+    const away = await post('/home/first-day', cookie);
+    expect(away.headers.get('Set-Cookie')).toContain('saha_first_day=seen');
+    const seen = await (
+      await request('/home', { headers: { Cookie: `${cookie}; saha_first_day=seen` } })
+    ).text();
+    expect(seen).not.toContain('Your first vehicle, step by step');
     await claimed(cookie);
     const busy = await (await request('/home', { headers: { Cookie: cookie } })).text();
     expect(busy).toContain('Your work now');
     expect(busy).toContain('35 KL 789');
     expect(busy).toContain('Nearest deadline');
+    expect(busy).not.toContain('Your first vehicle, step by step');
     // Applicants have no Home yet.
     const applicant = await signIn('new-1');
     expect(
@@ -343,6 +352,29 @@ describe('finding a vehicle', () => {
       await request(`/claims/${id}/call`, { headers: { Cookie: cookie } })
     ).text();
     expect(call).toContain('href="tel:112"');
+  });
+
+  it('takes a sighting or a report sent again (the phone lost the answer) as already done', async () => {
+    const cookie = await signIn('active-1');
+    const id = await claimed(cookie);
+    const fields = { lat: '38.46', lng: '27.14', taken_at: String(Date.now()) };
+    for (let i = 0; i < 2; i++) {
+      const sent = await upload(`/claims/${id}/found`, cookie, fields, { photo: photo(7) });
+      expect(sent.headers.get('Location')).toBe(`/claims/${id}/call`);
+    }
+    // One photo stored; the second sighting was recognised by its photo.
+    expect(await callsOf('evidence')).toHaveLength(1);
+    const resent = (await callsOf('sighting'))[1]?.[2] as { photo_sha256?: string } | undefined;
+    expect(resent?.photo_sha256).toMatch(/^[0-9a-f]{64}$/);
+    const report = async () =>
+      upload(`/claims/${id}/evidence`, cookie, { kind: 'police_report' }, { photo: photo(8) });
+    expect((await report()).headers.get('Location')).toBe(`/claims/${id}?done=uploaded`);
+    expect((await report()).headers.get('Location')).toBe(`/claims/${id}?done=already`);
+    // The copy made for the repeat is removed: one file per photo in R2.
+    const files = (
+      await env.EVIDENCE.list({ prefix: `claims/${id}/`, include: ['customMetadata'] })
+    ).objects;
+    expect(files.filter((f) => f.customMetadata?.kind === 'police_report')).toHaveLength(1);
   });
 
   it('falls back to the photo’s GPS, and needs one of the two', async () => {
