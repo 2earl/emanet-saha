@@ -762,6 +762,13 @@ export function createApp(now: () => number) {
     } catch {
       areas = null;
     }
+    let mailProblem: { address: string } | null = null;
+    try {
+      const found = await core(c.env).mailProblem(uid(c));
+      if (found.ok) mailProblem = found.value;
+    } catch {
+      mailProblem = null;
+    }
     return c.html(
       pages.agentHome(
         nav(c),
@@ -770,6 +777,7 @@ export function createApp(now: () => number) {
           claims: claims.ok ? claims.value : [],
           earnings: earnings.ok ? earnings.value : null,
           areas,
+          mailProblem,
         },
         c.get('now'),
         done(c),

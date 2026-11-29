@@ -354,6 +354,17 @@ describe('finding a vehicle', () => {
     expect(call).toContain('href="tel:112"');
   });
 
+  it('tells an agent when our emails to them don’t arrive', async () => {
+    const bounced = await signIn('active-bounced');
+    const home = await (await request('/home', { headers: { Cookie: bounced } })).text();
+    expect(home).toContain('agent@bounce.example');
+    expect(home).toContain('href="/support/new"');
+    const fine = await signIn('active-1');
+    expect(await (await request('/home', { headers: { Cookie: fine } })).text()).not.toContain(
+      'don’t arrive',
+    );
+  });
+
   it('takes a sighting or a report sent again (the phone lost the answer) as already done', async () => {
     const cookie = await signIn('active-1');
     const id = await claimed(cookie);

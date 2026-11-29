@@ -1706,6 +1706,8 @@ export interface HomeData {
   earnings: Earnings | null;
   /** Places with vehicles open to the agent; null before core offers them. */
   areas: HuntArea[] | null;
+  /** When Emanet's emails to the agent are refused (a bounce or a spam complaint). */
+  mailProblem?: { address: string } | null;
 }
 
 /** Where an open claim stands, in the words of its step bar. */
@@ -1872,6 +1874,11 @@ export function agentHome(
          icon: icon('check'),
        }),
      ])}</div>
+     ${
+       d.mailProblem
+         ? `<p class="error" role="alert" translate="no">${esc(L('Our emails to', 'E-postalarımız'))} ${data(d.mailProblem.address)} ${esc(L('don’t arrive: the mailbox refused them or they were marked as spam. You miss notices and replies. Write to us under Support with the right address, or mark our mail as not spam.', 'adresine ulaşmıyor: posta kutusu reddetti ya da spam olarak işaretlendi. Bildirimleri ve yanıtları kaçırıyorsunuz. Doğru adresi Destek’ten bize yazın ya da e-postalarımızı spam değil olarak işaretleyin.'))} <a href="/support/new">${esc(L('Write to Support', 'Destek’e yaz'))}</a></p>`
+         : ''
+     }
      ${firstDayCard}
      ${split(`${work}${near}`, `${accountCard}${payments}${help}`)}`,
   );
