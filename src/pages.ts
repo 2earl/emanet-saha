@@ -137,7 +137,11 @@ function layout(title: string, nav: Nav, body: string): string {
   const account = nav.signedIn
     ? `<div class="account">${nav.name ? `<span><span class="who-name" translate="no">${esc(nav.name)}</span>${nav.city ? `<span class="who-role" translate="no">${esc(nav.city)}</span>` : ''}</span>` : ''}
         <form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`
-    : `<div class="account"><a class="button" href="/signin">Sign in</a></div>`;
+    : // Signed out: one way to sign in per page. A page that offers it itself (the start page)
+      // gets no second button in the rail; any other page keeps the rail's.
+      body.includes('href="/signin"')
+      ? ''
+      : `<div class="account"><a class="button" href="/signin">Sign in</a></div>`;
   // On a phone: Help and Account as icons in the app bar, the sections as tabs at the bottom.
   const appTools = nav.active
     ? `<div class="app-tools" translate="no">
@@ -175,7 +179,7 @@ function layout(title: string, nav: Nav, body: string): string {
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="/app.js" defer></script>
 </head>
-<body class="shell saha${nav.active ? ' has-tabs' : ''}">
+<body class="shell saha${nav.active ? ' has-tabs' : ''}${account ? '' : ' bare'}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="rail">
   <a class="brand" href="/">${MARK}<span translate="no">Emanet Saha</span></a>

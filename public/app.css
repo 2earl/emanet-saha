@@ -5036,3 +5036,22 @@ h2.section-title {
   background: var(--paper);
   font-weight: 600;
 }
+
+/* A page with nothing in the rail but the name (signed out, and the page offers sign-in itself):
+   the name sits in a bar across the top, as on a phone, and the page takes the full width. */
+@media (min-width: 64rem) {
+  body.shell.bare {
+    display: block;
+  }
+
+  .shell.bare .rail {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: calc(var(--band) + 0.5rem) 1.5rem 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    overflow: visible;
+  }
+}
