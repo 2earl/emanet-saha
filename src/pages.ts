@@ -22,6 +22,7 @@ import type {
   Hunt,
   HuntArea,
   MyClaim,
+  PayoutDocumentView,
   TaxClass,
   TicketThread,
   Ticket,
@@ -1494,9 +1495,42 @@ export function statement(
        ${row(L('Reference', 'Referans'), data(p.id))}
      </dl></div>
      ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error) : ''}
+     ${p.document_kind === 'gider_pusulasi' && p.document_no ? `<p class="noprint" translate="no"><a class="button secondary" href="/earnings/${attr(p.id)}/gider-pusulasi">${esc(L('Your copy of the gider pusulası', 'Gider pusulası nüshanız'))}</a></p>` : ''}
      <p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>
      <p class="hint noprint" translate="no">${esc(L('To keep a copy, use your browser’s Print and choose Save as PDF.', 'Kopyasını saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.'))}</p>
      <p class="noprint"><a href="/support/new?category=payment&amp;about=${encodeURIComponent(`${p.plate ?? ''} ${p.id}`.trim())}" translate="no">${esc(L('Question about this payment?', 'Bu ödemeyle ilgili sorunuz mu var?'))}</a></p>`,
+  );
+}
+
+const tl = (kurus: number) =>
+  `${(kurus / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+
+/**
+ * The agent's copy of the gider pusulası Emanet issued for a payment (VUK 234: one copy to the
+ * person paid). In Turkish only: it is a tax document. Emanet's copy, with the ID number and the
+ * signature, stays with Emanet.
+ */
+export function giderPusulasiCopy(nav: Nav, d: PayoutDocumentView): string {
+  const rate = `%${(d.withholding_bp / 100).toLocaleString('tr-TR')}`;
+  const issuer = d.bill_to;
+  return layout(
+    'Gider pusulası',
+    { ...nav, current: 'earnings' },
+    `<div translate="no" lang="tr">${crumbs(['<a href="/earnings">Kazançlar</a>', `<a href="/earnings/${attr(d.id)}">Ödeme özeti</a>`, 'Gider pusulası'])}
+     <article class="panel print-doc">
+       <h1>GİDER PUSULASI <small>(görevli nüshası)</small></h1>
+       <p><strong>No:</strong> ${data(d.document_no ?? '—')} · <strong>Tarih:</strong> ${data(d.document_at ? dateText(d.document_at) : '—')}</p>
+       <dl class="facts">
+         <dt>Düzenleyen</dt><dd>${issuer ? `${data(issuer.name)}<br>${data(issuer.address)}<br>${data(`${issuer.taxOffice} V.D. · VKN ${issuer.vkn}`)}` : '—'}</dd>
+         <dt>İşi yapan</dt><dd>${data(d.agent.name ?? '—')}<br>${data(d.agent.address ?? '—')}</dd>
+         <dt>İşin mahiyeti</dt><dd>Araç yeri tespiti ve bildirim hizmeti${d.plate ? ` (${plate(d.plate)})` : ''}, teslim ${data(dateText(d.delivered_at))}</dd>
+         <dt>Brüt tutar</dt><dd>${tl(d.gross_kurus)}</dd>
+         <dt>Gelir vergisi stopajı</dt><dd>${tl(d.withholding_kurus)} (${esc(rate)}${d.withholding_basis ? `, ${esc(d.withholding_basis)}` : ''})</dd>
+         <dt>Ödenen net tutar</dt><dd><strong>${tl(d.net_kurus)}</strong></dd>
+       </dl>
+       <p class="hint">Vergi Usul Kanunu’nun 234. maddesine göre, vergi mükellefi olmayan kişiden alınan hizmet için Emanet tarafından düzenlenmiştir. Kesilen stopajı Emanet beyan eder ve öder. T.C. kimlik numaranızı ve imzanızı taşıyan nüsha Emanet’te kalır.</p>
+     </article>
+     <p class="hint noprint">Saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.</p></div>`,
   );
 }
 
@@ -1520,6 +1554,10 @@ export function earningsCsv(e: Earnings): string {
     'Status',
     'Created',
     'Updated',
+    'VAT TRY',
+    'Withholding article',
+    'Document',
+    'Document number',
   ];
   const lines = e.payouts.map((p) =>
     [
@@ -1531,6 +1569,10 @@ export function earningsCsv(e: Earnings): string {
       cell(p.status),
       day(p.created_at),
       day(p.updated_at),
+      money(p.kdv_kurus ?? 0),
+      cell(p.withholding_basis ?? ''),
+      cell(p.document_kind ?? ''),
+      cell(p.document_no ?? ''),
     ].join(';'),
   );
   return `\uFEFF${[head.map(cell).join(';'), ...lines].join('\r\n')}\r\n`;

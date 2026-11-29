@@ -139,6 +139,27 @@ export interface MyClaim {
   payout_status: string | null;
 }
 
+/** One payment's tax document as the agent sees it (no ID number: the agent knows it). */
+export interface PayoutDocumentView {
+  id: string;
+  document_kind: 'gider_pusulasi' | 'e_smm' | 'e_fatura' | null;
+  document_no: string | null;
+  document_at: number | null;
+  gross_kurus: number;
+  kdv_kurus: number;
+  withholding_bp: number;
+  withholding_basis: string | null;
+  withholding_kurus: number;
+  net_kurus: number;
+  status: string;
+  delivered_at: number;
+  paid_at: number | null;
+  plate: string | null;
+  agent: { id: string; name: string | null; address: string | null; vkn: string | null };
+  id_on_record?: boolean;
+  bill_to: { name: string; address: string; taxOffice: string; vkn: string } | null;
+}
+
 export interface Earnings {
   payouts: {
     id: string;
@@ -344,14 +365,7 @@ export interface FieldApi {
   myClaims(agentId: string): Promise<Result<MyClaim[]>>;
   earnings(agentId: string): Promise<Result<Earnings>>;
   /** Emanet's details to bill, for the agent's own e-Fatura or e-SMM. */
-  payoutDocument(
-    agentId: string,
-    payoutId: string,
-  ): Promise<
-    Result<{
-      bill_to: { name: string; address: string; taxOffice: string; vkn: string } | null;
-    }>
-  >;
+  payoutDocument(agentId: string, payoutId: string): Promise<Result<PayoutDocumentView>>;
   /** The number and date of the agent's own e-Fatura or e-SMM for a payment. */
   recordPayoutDocument(
     agentId: string,

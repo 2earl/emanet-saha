@@ -989,6 +989,15 @@ export function createApp(now: () => number) {
     }
   };
 
+  // The agent's copy of the gider pusulası Emanet issued for a payment.
+  app.get('/earnings/:id/gider-pusulasi', async (c) => {
+    const doc = await core(c.env).payoutDocument(uid(c), c.req.param('id'));
+    if (!doc.ok || doc.value.document_kind !== 'gider_pusulasi' || !doc.value.document_no) {
+      return notFound(c);
+    }
+    return c.html(pages.giderPusulasiCopy(nav(c), doc.value));
+  });
+
   // The agent's own e-Fatura or e-SMM: its number lets the payment be sent.
   app.post('/earnings/:id/document', async (c) => {
     const v = await formValues(c);

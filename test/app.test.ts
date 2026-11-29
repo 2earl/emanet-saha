@@ -551,6 +551,20 @@ describe('finding a vehicle', () => {
     expect(prefilled).toContain('3 in 4 questions got a first answer within 6 hours');
     expect(statement).not.toContain('TR330006100519786457841326');
     expect((await request('/earnings/other', { headers: { Cookie: cookie } })).status).toBe(404);
+    // Not registered: Emanet's gider pusulası, the agent's copy without the ID number.
+    const gpStatement = await (
+      await request('/earnings/po-gp', { headers: { Cookie: cookie } })
+    ).text();
+    expect(gpStatement).toContain('/earnings/po-gp/gider-pusulasi');
+    const gp = await (
+      await request('/earnings/po-gp/gider-pusulasi', { headers: { Cookie: cookie } })
+    ).text();
+    expect(gp).toContain('GİDER PUSULASI');
+    expect(gp).toContain('GP-2026-000004');
+    expect(gp).toContain('GVK 94/2-b');
+    expect(
+      (await request('/earnings/po-2/gider-pusulasi', { headers: { Cookie: cookie } })).status,
+    ).toBe(404);
     // Registered for VAT: the agent's own e-SMM, to Emanet, with its number entered here.
     const vat = await (await request('/earnings/po-2', { headers: { Cookie: cookie } })).text();
     expect(vat).toContain('Your document for this payment');
@@ -575,6 +589,7 @@ describe('finding a vehicle', () => {
     expect(csv.headers.get('Content-Disposition')).toContain('attachment');
     const body = await csv.text();
     expect(body).toContain('"po-1";"06AB123";5000,00;0,00;5000,00;"sent"');
+    expect(body).toContain(';"GVK 94/2-b";"gider_pusulasi";"GP-2026-000004"');
     expect((await request('/earnings.csv')).status).toBe(302);
   });
 
