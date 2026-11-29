@@ -182,6 +182,18 @@ export interface Earnings {
   }[];
   pending_kurus: number;
   paid_kurus: number;
+  /** Per calendar year of booking: for the agent's own return. */
+  years?: {
+    year: string;
+    payouts: number;
+    gross_kurus: number;
+    kdv_kurus: number;
+    withholding_kurus: number;
+    net_kurus: number;
+    unregistered_gross_kurus: number;
+  }[];
+  /** The accountant's yearly warning limit for gider-pusulası payments; 0 when none. */
+  unregistered_limit_kurus?: number;
 }
 
 export interface Ticket {

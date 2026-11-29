@@ -535,6 +535,8 @@ describe('finding a vehicle', () => {
     expect(page).toContain('Withheld');
     expect(page).toContain('/earnings/po-1');
     expect(page).toContain('/earnings.csv');
+    expect(page).toContain('By year');
+    expect(page).toContain('Consider registering for tax');
     const statement = await (
       await request('/earnings/po-1', { headers: { Cookie: cookie } })
     ).text();
