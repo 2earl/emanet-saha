@@ -9,6 +9,24 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string; det
 export type AgentStatus = 'applied' | 'kyc_pending' | 'active' | 'suspended' | 'banned';
 export type TaxProfile = 'individual' | 'sole_trader' | 'company';
 export const TAX_PROFILES: readonly TaxProfile[] = ['individual', 'sole_trader', 'company'];
+/** Within a profile (emanet-core src/tax.ts): decides the document and the withholding. */
+export type TaxRegime = 'non_taxpayer' | 'esnaf_exempt' | 'commercial' | 'professional';
+/** The five ways to be paid, as the form offers them: a profile and its regime. */
+export type TaxClass = TaxRegime | 'company';
+export const TAX_CLASSES: readonly TaxClass[] = [
+  'non_taxpayer',
+  'esnaf_exempt',
+  'commercial',
+  'professional',
+  'company',
+];
+export const CLASS_PROFILE: Record<TaxClass, TaxProfile> = {
+  non_taxpayer: 'individual',
+  esnaf_exempt: 'individual',
+  commercial: 'sole_trader',
+  professional: 'sole_trader',
+  company: 'company',
+};
 
 export interface AgentProfile {
   status: AgentStatus;
@@ -23,6 +41,8 @@ export interface AgentProfile {
   id_given?: boolean;
   birth_year?: number | null;
   tax_profile: TaxProfile;
+  tax_regime?: TaxRegime | null;
+  tax_class?: TaxClass;
   vkn: string | null;
   terms_version: string | null;
   current_terms: string;
@@ -44,6 +64,7 @@ export interface ProfileInput {
   phone: string;
   iban: string;
   taxProfile: TaxProfile;
+  taxRegime?: TaxRegime | null;
   vkn?: string | null;
   /** T.C. kimlik no: given once; empty afterwards to keep the one on record. */
   tckn?: string | null;
@@ -124,10 +145,19 @@ export interface Earnings {
     plate: string | null;
     gross_kurus: number;
     withholding_kurus: number;
+    /** VAT on the agent's own document (agents registered for VAT). */
+    kdv_kurus?: number;
     net_kurus: number;
     status: string;
     created_at: number;
     updated_at: number;
+    tax_class?: TaxClass | null;
+    withholding_bp?: number;
+    withholding_basis?: string | null;
+    /** Who issues the document: Emanet (gider pusulası) or the agent (e-Fatura, e-SMM). */
+    document_kind?: 'gider_pusulasi' | 'e_smm' | 'e_fatura' | null;
+    document_no?: string | null;
+    document_at?: number | null;
   }[];
   pending_kurus: number;
   paid_kurus: number;
@@ -313,6 +343,21 @@ export interface FieldApi {
   ): Promise<Result<{ id: string; repeated?: true }>>;
   myClaims(agentId: string): Promise<Result<MyClaim[]>>;
   earnings(agentId: string): Promise<Result<Earnings>>;
+  /** Emanet's details to bill, for the agent's own e-Fatura or e-SMM. */
+  payoutDocument(
+    agentId: string,
+    payoutId: string,
+  ): Promise<
+    Result<{
+      bill_to: { name: string; address: string; taxOffice: string; vkn: string } | null;
+    }>
+  >;
+  /** The number and date of the agent's own e-Fatura or e-SMM for a payment. */
+  recordPayoutDocument(
+    agentId: string,
+    payoutId: string,
+    input: { number: string; date: string },
+  ): Promise<Result<{ document_no: string; document_at: number }>>;
   openTicket(
     agentId: string,
     input: { subject: string; category: string; message: string; attachments?: AttachmentInput[] },
