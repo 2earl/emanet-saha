@@ -26,6 +26,19 @@ async function claimed(cookie: string): Promise<string> {
   return (response.headers.get('Location') ?? '').replace('/claims/', '');
 }
 
+describe('signed out', () => {
+  it('offers one way to sign in on the start page, and the rail’s elsewhere', async () => {
+    const home = await (await request('/')).text();
+    expect(home.match(/href="\/signin"/g)).toHaveLength(1);
+    expect(home).toContain('class="shell');
+    expect(home).toMatch(/<body class="shell[^"]* bare"/);
+    const missing = await (await request('/no-such-page')).text();
+    expect(missing.match(/href="\/signin"/g) ?? []).toHaveLength(
+      missing.includes('class="account"') ? 1 : 0,
+    );
+  });
+});
+
 describe('public pages', () => {
   it('serves the start page, the rules, the manifest and the client metadata', async () => {
     const home = await request('/');
