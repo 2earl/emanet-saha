@@ -613,3 +613,171 @@
     })
     .catch(() => {});
 })();
+
+// Emanet Saha: a photo taken where there is no signal isn't lost. A form marked data-offline (the
+// sighting, the documents after it) is sent by this script; if the network fails, the form's
+// fields and photo are kept on the phone (IndexedDB) with the time and place they were taken,
+// and sent as soon as the phone is online again: on the 'online' event, or the next time any
+// Emanet Saha page opens. The server checks them exactly as if they had been sent at once.
+//
+// The agent is told at once to call 112 anyway: a phone call doesn't need data.
+(() => {
+  if (!('indexedDB' in window) || !('fetch' in window)) return;
+  const tr = document.documentElement.lang === 'tr';
+  const say = {
+    kept: tr
+      ? 'Bağlantı yok: fotoğraf bu telefonda saklandı ve internet gelince kendiliğinden gönderilecek. Aracı gördüyseniz şimdi 112’yi arayın; arama için veri gerekmez.'
+      : 'No connection: the photo is kept on this phone and will be sent by itself when you are online. If you see the vehicle, call 112 now; a call needs no data.',
+    waiting: (n) =>
+      tr
+        ? `${n} gönderim bu telefonda bekliyor; internet gelince gönderilecek.`
+        : `${n} ${n === 1 ? 'upload is' : 'uploads are'} waiting on this phone; they go as soon as you are online.`,
+    sending: tr ? 'Bekleyen gönderimler gönderiliyor…' : 'Sending what was waiting…',
+    sent: tr ? 'Bekleyen gönderim gönderildi.' : 'What was waiting has been sent.',
+    refused: tr
+      ? 'Bekleyen bir gönderim kabul edilmedi (ör. araç artık sizde değil). Ayrıntı için İşlerim’e bakın.'
+      : 'A waiting upload wasn’t accepted (for example, the vehicle is no longer yours). See My work.',
+  };
+
+  const DB = 'emanet-saha';
+  const STORE = 'outbox';
+  const open = () =>
+    new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB, 1);
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  const tx = async (mode, work) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, mode);
+      const result = work(t.objectStore(STORE));
+      t.oncomplete = () => resolve(result?.result);
+      t.onerror = () => reject(t.error);
+    });
+  };
+  const all = () => tx('readonly', (s) => s.getAll());
+  const add = (item) => tx('readwrite', (s) => s.add(item));
+  const remove = (id) => tx('readwrite', (s) => s.delete(id));
+
+  // A line at the top of the page while something waits.
+  const banner = document.createElement('p');
+  banner.className = 'offline-queue';
+  banner.setAttribute('role', 'status');
+  banner.hidden = true;
+  document.getElementById('main')?.prepend(banner);
+  const show = (text) => {
+    banner.textContent = text;
+    banner.hidden = !text;
+  };
+
+  const entries = (form) =>
+    Array.from(new FormData(form).entries()).filter(
+      ([, value]) => !(value instanceof File) || value.size > 0,
+    );
+  const body = (fields) => {
+    const data = new FormData();
+    for (const [name, value] of fields) data.append(name, value);
+    return data;
+  };
+  // Sent when the server moved on to the next page (a redirect); the same page again means it
+  // said no, with the reason on that page.
+  const post = (action, fields) =>
+    fetch(action, {
+      method: 'POST',
+      body: body(fields),
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(60_000),
+    });
+
+  // Sent: the server moved on to another page, and not to sign-in (a session that ran out).
+  const accepted = (response) =>
+    response.ok && response.redirected && !new URL(response.url).pathname.startsWith('/signin');
+  const toSignIn = (response) =>
+    response.redirected && new URL(response.url).pathname.startsWith('/signin');
+
+  let flushing = false;
+  const flush = async () => {
+    if (flushing || !navigator.onLine) return;
+    flushing = true;
+    try {
+      const waiting = await all();
+      if (!waiting?.length) return show('');
+      show(say.sending);
+      let refused = false;
+      for (const item of waiting) {
+        let response;
+        try {
+          response = await post(item.action, item.fields);
+        } catch {
+          // Still no network: try again later.
+          return show(say.waiting(waiting.length));
+        }
+        // Signed out meanwhile: keep it; it goes after the next sign-in.
+        if (toSignIn(response)) return show(say.waiting(waiting.length));
+        await remove(item.id);
+        if (!accepted(response)) refused = true;
+      }
+      show(refused ? say.refused : say.sent);
+    } catch {
+      // Storage unavailable (private mode): nothing kept, nothing to send.
+    } finally {
+      flushing = false;
+    }
+  };
+
+  for (const form of document.querySelectorAll('form[data-offline]')) {
+    form.addEventListener('submit', async (event) => {
+      if (event.defaultPrevented || !form.checkValidity()) return;
+      event.preventDefault();
+      const fields = entries(form);
+      const unlock = () => {
+        for (const button of form.querySelectorAll('[data-picker-submit]')) {
+          button.disabled = false;
+          if (button.dataset.label) button.textContent = button.dataset.label;
+        }
+      };
+      const response = await post(form.action, fields).catch(() => null);
+      if (response && accepted(response)) {
+        window.location.assign(response.url);
+        return;
+      }
+      if (response && toSignIn(response)) {
+        // Signed out: keep it, sign in, and it is sent from the next page.
+        await add({ action: form.action, fields, saved_at: Date.now() }).catch(() => {});
+        window.location.assign(response.url);
+        return;
+      }
+      if (response) {
+        // The server answered but said no: send it the ordinary way to show its reason.
+        HTMLFormElement.prototype.submit.call(form);
+        return;
+      }
+      try {
+        await add({ action: form.action, fields, saved_at: Date.now() });
+        unlock();
+        form.reset();
+        for (const input of form.querySelectorAll('input[type=file]')) {
+          input.dispatchEvent(new Event('change'));
+        }
+        show(say.kept);
+        banner.scrollIntoView({ block: 'center' });
+      } catch {
+        // Can't keep it here either: the ordinary way, which at least shows the browser's error.
+        HTMLFormElement.prototype.submit.call(form);
+      }
+    });
+  }
+
+  window.addEventListener('online', () => void flush());
+  void all()
+    .then((waiting) => {
+      if (waiting?.length) {
+        show(say.waiting(waiting.length));
+        void flush();
+      }
+    })
+    .catch(() => {});
+})();

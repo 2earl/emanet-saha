@@ -26,6 +26,7 @@ import type {
 import { fileSize, MAX_FILE_BYTES, MAX_FILES } from './attachments';
 import { MAX_DOCUMENT_BYTES, MAX_PHOTO_BYTES } from './evidence';
 import { currentLocale, languageSwitcher } from './i18n';
+import { dateText, dateTimeText, isoTurkey } from './dates';
 import { icon, scene, type IconName } from './icons';
 
 /**
@@ -92,17 +93,9 @@ export function plate(value: string | null, size: '' | 'large' = ''): string {
 export const lira = (kurus: number) =>
   `<span translate="no">₺${(kurus / 100).toLocaleString(currentLocale() === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
 
-/** A time in Turkey, where agents work: 14:05, 27.11. */
+/** A day and time in Turkey, where agents work: 27.11 14:05 (27 Nov 14:05), src/dates.ts. */
 export const clock = (unix: number) =>
-  `<time translate="no">${esc(
-    new Date(unix * 1000).toLocaleString('tr-TR', {
-      timeZone: 'Europe/Istanbul',
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-    }),
-  )}</time>`;
+  `<time translate="no" datetime="${isoTurkey(unix)}">${esc(dateTimeText(unix, false))}</time>`;
 
 const SECTION_NAME: Record<Section, [string, string]> = {
   home: ['Home', 'Ana sayfa'],
@@ -466,8 +459,7 @@ export function agreementPage(
 }
 
 /** A date and time in Turkey's time, as text. */
-const stamp = (unix: number) =>
-  new Date((unix + 3 * 3600) * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const stamp = (unix: number) => dateTimeText(unix);
 
 export type ApplyStep = 'email' | 'about' | 'documents' | 'rules' | 'send';
 
@@ -934,7 +926,7 @@ const documentInput = (id: string, label: string) =>
   });
 
 function uploadForm(claimId: string, kind: EvidenceKind, label: string): string {
-  return `<form method="post" action="/claims/${attr(claimId)}/evidence" enctype="multipart/form-data" class="stack upload">
+  return `<form method="post" action="/claims/${attr(claimId)}/evidence" enctype="multipart/form-data" class="stack upload" data-offline>
     <input type="hidden" name="kind" value="${kind}">
     ${photoInput(`pick-${kind}`, label)}
     <div><button type="submit" data-picker-submit>Upload</button></div>
@@ -1053,7 +1045,7 @@ export function found(nav: Nav, d: ClaimDetails, errorText: string | null): stri
      <h1>You see the vehicle</h1>
      <p class="lede">Check the plate. Take one photo of the vehicle with its plate, here in the app. Your location is sent with it.</p>
      ${error(errorText)}
-     <form method="post" action="/claims/${attr(d.claim.id)}/found" enctype="multipart/form-data" class="stack" id="sighting">
+     <form method="post" action="/claims/${attr(d.claim.id)}/found" enctype="multipart/form-data" class="stack" id="sighting" data-offline>
        <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="taken_at">
        ${photoInput('pick-sighting', 'Photo of the vehicle')}
        <p class="hint" data-location>Finding your location…</p>
@@ -1200,8 +1192,7 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
 }
 
 export function statement(nav: Nav, p: Earnings['payouts'][number], profile: AgentProfile): string {
-  const day = (unix: number) =>
-    new Date(unix * 1000).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  const day = (unix: number) => dateText(unix);
   const iban = profile.iban ? `TR•• •••• •••• •••• •••• ${profile.iban.slice(-4)}` : '—';
   const row = (label: string, value: string) =>
     `<dt translate="no">${esc(label)}</dt><dd>${value}</dd>`;
@@ -1540,7 +1531,7 @@ const INFO_NAME: Record<InfoSubject, [string, string]> = {
   other: ['A question', 'Bir soru'],
 };
 
-const day = (unix: number) => new Date((unix + 3 * 3600) * 1000).toISOString().slice(0, 10);
+const day = (unix: number) => dateText(unix);
 
 const subjectName = (r: AgentRequest) =>
   r.kind === 'document'
