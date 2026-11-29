@@ -155,8 +155,8 @@ export const tr: Catalog = {
     Suspended: 'Askıya alındı',
     Closed: 'Kapatıldı',
     'We’ll call you': 'Sizi arayacağız',
-    'Someone from 2earl will call <0/> for a short video call. Have your Turkish ID card ready. We check that the IBAN is in your name, then you can start.':
-      '2earl’den biri kısa bir görüntülü görüşme için <0/> numarasını arayacak. T.C. kimlik kartınızı hazır bulundurun. IBAN’ın sizin adınıza olduğunu doğruladıktan sonra başlayabilirsiniz.',
+    'We verify your documents, then propose a time for a short video call to <0/>. Have your Turkish ID card ready.':
+      'Belgelerinizi doğrular, ardından <0/> numarasına kısa bir görüntülü görüşme için saat öneririz. T.C. kimlik kartınızı hazır bulundurun.',
     'Change your phone number or IBAN': 'Telefon numaranızı veya IBAN’ınızı değiştirin',
     'Your account is suspended': 'Hesabınız askıya alındı',
     'You can’t hold vehicles at the moment. 2earl will contact you.':
@@ -267,8 +267,6 @@ export const tr: Catalog = {
       '<0>2earl hesabınız</0>: giriş, verileriniz, hesabınızı silme.',
     'Your 2earl account': '2earl hesabınız',
     'Saved.': 'Kaydedildi.',
-    'Sent. We’ll call you for the identity check.':
-      'Gönderildi. Kimlik doğrulaması için sizi arayacağız.',
     'Given up. Someone else can look for it now.': 'Bırakıldı. Artık başka biri arayabilir.',
     'Uploaded.': 'Yüklendi.',
     'This photo was already uploaded.': 'Bu fotoğraf zaten yüklenmişti.',
@@ -361,8 +359,6 @@ export const tr: Catalog = {
       'Bir dakikadan kısa süre önce kod gönderdik. Gelen kutunuzu kontrol edin, sonra yeniden deneyin.',
     'The email didn’t go out. Try again in a moment.':
       'E-posta gönderilemedi. Biraz sonra yeniden deneyin.',
-    'Then your account is active and you can look for vehicles.':
-      'Ardından hesabınız etkinleşir ve araç aramaya başlayabilirsiniz.',
     'This ID number already has an Emanet Saha account. One person, one account.':
       'Bu kimlik numarasıyla açılmış bir Emanet Saha hesabı var. Bir kişi, bir hesap.',
     'This mobile number belongs to another agent’s account.':
@@ -372,16 +368,26 @@ export const tr: Catalog = {
     'This email address belongs to another agent’s account.':
       'Bu e-posta adresi başka bir saha ajanının hesabına ait.',
     'Use another address': 'Başka bir adres kullan',
-    'We call you on a video call. Have your Turkish ID card with you: we compare it with what you entered. We keep no picture of it.':
-      'Sizi görüntülü arıyoruz. T.C. kimlik kartınız yanınızda olsun: girdiğiniz bilgilerle karşılaştırıyoruz. Kartın görüntüsünü saklamıyoruz.',
-    'We check that the IBAN is in your own name.':
-      'IBAN’ın sizin adınıza olduğunu kontrol ediyoruz.',
     'We sent a six-digit code to <0/>.': '<0/> adresine altı haneli bir kod gönderdik.',
     'We sent a six-digit code. It is valid for 15 minutes.':
       'Altı haneli bir kod gönderdik. 15 dakika geçerlidir.',
     'We write to you here about your application and your payments.':
       'Başvurunuz ve ödemeleriniz hakkında size buradan yazarız.',
     'What happens next': 'Bundan sonra',
+    'We verify your documents at e-Devlet.': 'Belgelerinizi e-Devlet’te doğrularız.',
+    'We propose a time for a video call; you confirm it here. Have your ID card and your bank’s app with you.':
+      'Görüntülü görüşme için bir saat öneririz; burada onaylarsınız. Kimlik kartınızı ve bankanızın uygulamasını yanınızda bulundurun.',
+    'Then your account is active and you can look for vehicles.':
+      'Ardından hesabınız etkinleşir ve araç aramaya başlayabilirsiniz.',
+    'Sent. We verify your documents, then propose a time for the video call.':
+      'Gönderildi. Belgelerinizi doğrular, ardından görüntülü görüşme için bir saat öneririz.',
+    'Thank you. We call you at that time.': 'Teşekkürler. O saatte sizi ararız.',
+    'Sent. We will propose a new time.': 'Gönderildi. Size yeni bir saat önereceğiz.',
+    'Write when suits you, in a few words (5 to 300 characters).':
+      'Size uyan zamanı birkaç kelimeyle yazın (5 ile 300 karakter arası).',
+    'The time has passed. Ask for another time with the form below, or write to support.':
+      'Saat geçti. Aşağıdaki formla başka bir saat isteyin ya da destek ekibine yazın.',
+    'There is no proposed time to answer.': 'Yanıtlanacak önerilmiş bir saat yok.',
     'Year of birth': 'Doğum yılı',
     'About you': 'Hakkınızda',
     'The rules': 'Kurallar',

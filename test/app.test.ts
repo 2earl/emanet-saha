@@ -96,8 +96,11 @@ describe('joining', () => {
         : await (
             await request(home.headers.get('Location') ?? '/', { headers: { Cookie: pending } })
           ).text();
-    expect(waiting).toContain('class="tracker"');
-    expect(waiting).toContain('Have ready for the call');
+    expect(waiting).toContain('class="journey"');
+    expect(waiting).toContain('We are verifying your documents at e-Devlet.');
+    expect(waiting).toMatch(
+      /<li class="now" aria-current="step">\s*<div class="journey-head"><h3>We check your documents/,
+    );
   });
 
   it('registers a new agent, saves the profile and sends the application', async () => {
@@ -230,7 +233,7 @@ describe('joining', () => {
     expect(agreement).toContain('You accepted this version on');
     expect((await request('/agreement')).status).toBe(200);
     const status = await (await request('/status', { headers: { Cookie: cookie } })).text();
-    expect(status).toContain('We’ll call you');
+    expect(status).toContain('Your application');
     expect(status).toContain('05321234567');
   });
 });
@@ -652,6 +655,74 @@ describe('finding a vehicle', () => {
     const response = await post('/hunts/v-1/claim', cookie, {}, { Origin: 'https://evil.example' });
     expect(response.status).toBe(403);
     expect(await callsOf('claim')).toEqual([]);
+  });
+});
+
+describe('the video call, agreed both ways', () => {
+  it('lets the applicant confirm the proposed time or ask for another', async () => {
+    const reply = await signIn('pending-reply-1');
+    const page = await (await request('/status', { headers: { Cookie: reply } })).text();
+    expect(page).toContain('Your move: answer the time we proposed.');
+    expect(page).toContain('This time suits me');
+    expect(page).toContain('name="note"');
+    const confirmed = await post('/status/call', reply, { reply: 'confirmed' });
+    expect(confirmed.headers.get('Location')).toBe('/status?done=call_confirmed');
+    const short = await post('/status/call', reply, { reply: 'another_time', note: 'yok' });
+    expect(short.status).toBe(422);
+    expect(await short.text()).toContain('Write when suits you');
+    const asked = await post('/status/call', reply, {
+      reply: 'another_time',
+      note: 'Hafta içi 18:00 sonrası',
+    });
+    expect(asked.headers.get('Location')).toBe('/status?done=call_asked');
+    expect(await callsOf('answerCall')).toEqual([
+      ['pending-reply-1', 'confirmed', null],
+      ['pending-reply-1', 'another_time', 'yok'],
+      ['pending-reply-1', 'another_time', 'Hafta içi 18:00 sonrası'],
+    ]);
+
+    const make = await signIn('pending-make-1');
+    const set = await (await request('/status', { headers: { Cookie: make } })).text();
+    expect(set).toContain('Your video call is set.');
+    expect(set).toContain('Have ready for the call');
+    expect(set).toContain('The time no longer suits me');
+
+    const rebook = await signIn('pending-rebook-1');
+    const waiting = await (await request('/status', { headers: { Cookie: rebook } })).text();
+    expect(waiting).toContain('Hafta içi akşam');
+    expect(waiting).not.toContain('action="/status/call"');
+
+    const review = await signIn('pending-9');
+    expect((await post('/status/call', review, { reply: 'confirmed' })).status).toBe(422);
+  });
+
+  it('sends a refused document again as the answer to our request', async () => {
+    const cookie = await signIn('returned-reask-1');
+    const pdf = {
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]),
+      type: 'application/pdf',
+      name: 'a.pdf',
+    };
+    const sent = await upload(
+      '/apply/documents',
+      cookie,
+      { kind: 'population_record', barcode: 'NVI-987654' },
+      { file: pdf },
+    );
+    expect(sent.status).toBe(303);
+    expect((await callsOf('addDocument')).at(-1)).toEqual([
+      'returned-reask-1',
+      'population_record',
+      'NVI-987654',
+      'r-population',
+    ]);
+  });
+
+  it('shows on the application what comes after it', async () => {
+    const cookie = await signIn('returned-8');
+    const page = await (await request('/apply', { headers: { Cookie: cookie } })).text();
+    expect(page).toContain('style="counter-reset: journey 4"');
+    expect(page).toContain('We check your documents');
   });
 });
 

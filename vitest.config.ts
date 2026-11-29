@@ -86,6 +86,8 @@ function requestsFor(id) {
       ask('r-bank', 'document', 'bank_proof', 'IBAN dekontu yükleyin.'),
       ask('r-residence', 'document', 'residence_record', 'Yerleşim yeri belgesi yükleyin.'),
       ask('r-old', 'info', 'phone', 'Telefon numaranızı doğrulayın.', 'accepted'),
+    ] : id.startsWith('returned-reask') ? [
+      ask('r-population', 'document', 'population_record', 'Nüfus kayıt örneği kabul edilmedi, yenisini yükleyin: Barkod yok'),
     ] : []);
   }
   return s.requests.get(id);
@@ -106,6 +108,34 @@ export class FieldApi extends WorkerEntrypoint {
     return ok({ ...a, requests_open: requestsFor(id).filter((r) => r.status === 'open').length });
   }
   async requests(id) { return ok(requestsFor(id)); }
+  async journey(id) {
+    const a = agentFor(id);
+    if (!a) return fail('not_found');
+    const at = now() + 86400;
+    const phase = a.status === 'kyc_pending'
+      ? (id.startsWith('pending-reply') ? 'reply_call' : id.startsWith('pending-make') ? 'make_call'
+        : id.startsWith('pending-rebook') ? 'rebook_call' : 'review')
+      : a.status === 'active' ? 'active'
+      : !a.email ? 'email' : !a.legal_name ? 'details' : (s.documents.get(id) ?? []).length < 2 ? 'documents' : 'send';
+    const keys = ['email', 'details', 'documents', 'send', 'review', 'call', 'activate'];
+    const stepOf = { answer_requests: 'send', reply_call: 'call', make_call: 'call', rebook_call: 'call', book_call: 'call' };
+    const here = phase === 'active' ? 7 : keys.indexOf(stepOf[phase] ?? phase);
+    return ok({
+      steps: keys.map((key, i) => ({ key, owner: i < 4 ? 'agent' : 'staff', state: i < here ? 'done' : i === here ? 'now' : 'todo' })),
+      phase,
+      turn: phase === 'active' ? null : ['email', 'details', 'documents', 'send', 'answer_requests', 'reply_call'].includes(phase) ? 'agent' : 'staff',
+      call: { at: ['reply_call', 'make_call'].includes(phase) ? at : null, booked_at: null,
+        reply: phase === 'make_call' ? 'confirmed' : phase === 'rebook_call' ? 'another_time' : null,
+        reply_note: phase === 'rebook_call' ? 'Hafta içi akşam' : null, replied_at: null },
+      call_result: null, requests_open: 0, requests_answered: 0,
+    });
+  }
+  async answerCall(id, reply, note) {
+    log('answerCall', [id, reply, note ?? null]);
+    if (!id.startsWith('pending-reply') && !id.startsWith('pending-make')) return fail('no_call_booked');
+    if (reply === 'another_time' && (!note || note.trim().length < 5)) return fail('invalid_call_note');
+    return ok({ reply });
+  }
   async answerRequest(id, requestId, answer) {
     log('answerRequest', [id, requestId, answer]);
     const r = requestsFor(id).find((x) => x.id === requestId);
