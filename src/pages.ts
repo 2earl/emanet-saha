@@ -1722,6 +1722,8 @@ export function agentHome(
   d: HomeData,
   now: number,
   noticeText: string | null,
+  /** Show the first-day steps: until the first vehicle, or until the agent puts them away. */
+  firstDay = false,
 ): string {
   const open = d.claims
     .filter((c) => c.closed_at === null)
@@ -1788,6 +1790,20 @@ export function agentHome(
         foot: `<a href="/earnings" translate="no">${esc(L('All earnings', 'Tüm kazançlar'))}</a>`,
       })
     : '';
+  // The way a find goes, once, for a new agent: in order, because the order is the rule.
+  const firstDayCard =
+    firstDay && d.claims.length === 0
+      ? `<section class="card first-day" aria-labelledby="first-day-title" translate="no"><div class="card-body">
+          <h2 id="first-day-title">${esc(L('Your first vehicle, step by step', 'İlk aracınız, adım adım'))}</h2>
+          <ol class="steps-list">
+            <li>${esc(L('Choose a vehicle near you under Vehicles. It is yours to look for until the time shown on it.', 'Araçlar bölümünden yakınınızdaki bir aracı seçin. Üzerinde yazan süre dolana kadar onu siz ararsınız.'))}</li>
+            <li>${esc(L('Look for it in the places listed. Never speak to the driver, never touch the vehicle, never follow anyone.', 'Listelenen yerlerde arayın. Sürücüyle asla konuşmayın, araca dokunmayın, kimseyi takip etmeyin.'))}</li>
+            <li>${esc(L('When you see it, take its photo in Saha with location on, then call 112 and wait for the police at a distance.', 'Aracı gördüğünüzde konum açıkken Saha’da fotoğrafını çekin, sonra 112’yi arayın ve polisi uzaktan bekleyin.'))}</li>
+            <li>${esc(L('Upload the police and tow reports and the custody receipt. You are paid once the vehicle is in custody and the creditor has paid.', 'Polis ve çekici tutanaklarını ve yediemin makbuzunu yükleyin. Araç yedieminde olup alacaklı ödeyince ödemeniz yapılır.'))}</li>
+          </ol>
+          <form method="post" action="/home/first-day" class="actions"><a class="button" href="/hunts">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a><a href="/terms">${esc(L('Rules for agents', 'Görevli kuralları'))}</a><button type="submit" class="link">${esc(L('Don’t show this again', 'Bir daha gösterme'))}</button></form>
+        </div></section>`
+      : '';
   const accountCard = card({
     title: esc(L('Your account', 'Hesabınız')),
     body: `${facts([
@@ -1856,6 +1872,7 @@ export function agentHome(
          icon: icon('check'),
        }),
      ])}</div>
+     ${firstDayCard}
      ${split(`${work}${near}`, `${accountCard}${payments}${help}`)}`,
   );
 }

@@ -271,6 +271,7 @@ export const tr: Catalog = {
       'Gönderildi. Kimlik doğrulaması için sizi arayacağız.',
     'Given up. Someone else can look for it now.': 'Bırakıldı. Artık başka biri arayabilir.',
     'Uploaded.': 'Yüklendi.',
+    'This photo was already uploaded.': 'Bu fotoğraf zaten yüklenmişti.',
     'Accept the rules to continue.': 'Devam etmek için kuralları kabul edin.',
     'This vehicle isn’t yours any more: the time ran out or it was given up.':
       'Bu araç artık sizde değil: süre doldu ya da bırakıldı.',

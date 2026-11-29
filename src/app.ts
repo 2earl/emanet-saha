@@ -21,7 +21,7 @@ import {
   type HuntArea,
   type TaxProfile,
 } from './core';
-import { readDocument, readPhoto, storeDocument, storeEvidence } from './evidence';
+import { photoHash, readDocument, readPhoto, storeDocument, storeEvidence } from './evidence';
 import {
   SECURITY_HEADERS,
   SESSION_COOKIE,
@@ -129,6 +129,7 @@ const DONE: Record<string, string> = {
   submitted: 'Sent. We’ll call you for the identity check.',
   released: 'Given up. Someone else can look for it now.',
   uploaded: 'Uploaded.',
+  already: 'This photo was already uploaded.',
   document: 'Document uploaded.',
   answered: 'Sent. We’ll look at it.',
   erasure_requested: 'We have your request. We’ll email you our decision.',
@@ -150,6 +151,9 @@ const EVIDENCE_KINDS: EvidenceKind[] = [
 ];
 
 /** Where an agent belongs, by status. */
+/** Set once the agent puts the first-day steps away. */
+const FIRST_DAY_COOKIE = 'saha_first_day';
+
 const homeFor = (agent: AgentProfile) =>
   agent.status === 'active' ? '/home' : agent.status === 'applied' ? '/apply' : '/status';
 
@@ -769,8 +773,15 @@ export function createApp(now: () => number) {
         },
         c.get('now'),
         done(c),
+        readCookie(c.req.header('Cookie'), FIRST_DAY_COOKIE) !== 'seen',
       ),
     );
+  });
+
+  // Puts the first-day steps away on this phone.
+  app.post('/home/first-day', (c) => {
+    setCookie(c, FIRST_DAY_COOKIE, 'seen', 365 * 86_400);
+    return c.redirect('/home', 303);
   });
 
   app.get('/claims', async (c) =>
@@ -838,8 +849,11 @@ export function createApp(now: () => number) {
       lng,
       taken_at: takenAt,
       ...(accuracy === undefined ? {} : { accuracy_m: accuracy }),
+      // Sent again from the phone's queue: the same photo is the same sighting.
+      photo_sha256: await photoHash(photo.value),
     });
     if (!sighting.ok) return fail(sighting.error);
+    if (sighting.value.repeated) return c.redirect(`/claims/${id}/call`, 303);
     const stored = await storeEvidence(c.env, uid(c), id, 'scene', photo.value);
     if (!stored.ok) return fail(stored.error);
     return c.redirect(`/claims/${id}/call`, 303);
@@ -871,7 +885,8 @@ export function createApp(now: () => number) {
     if (!stored.ok) {
       return showClaim(c, errorText(stored.error), stored.error === 'duplicate_photo' ? 409 : 422);
     }
-    return c.redirect(`/claims/${id}?done=uploaded`, 303);
+    // Sent again (the phone lost the answer the first time): it is already there.
+    return c.redirect(`/claims/${id}?done=${stored.value.repeated ? 'already' : 'uploaded'}`, 303);
   });
 
   app.get('/earnings', async (c) =>

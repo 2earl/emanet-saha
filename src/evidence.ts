@@ -41,6 +41,9 @@ export async function readPhoto(value: unknown): Promise<Result<Photo>> {
   return { ok: true, value: { bytes, type, facts: readExif(bytes) } };
 }
 
+/** The photo's SHA-256, as the core knows it (a photo sent twice has the same one). */
+export const photoHash = (photo: Photo): Promise<string> => sha256(photo.bytes);
+
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -52,9 +55,9 @@ export async function storeEvidence(
   claimId: string,
   kind: EvidenceKind,
   photo: Photo,
-): Promise<Result<{ id: string }>> {
+): Promise<Result<{ id: string; repeated?: true }>> {
   const key = `claims/${claimId}/${crypto.randomUUID()}`;
-  const hash = await sha256(photo.bytes);
+  const hash = await photoHash(photo);
   await env.EVIDENCE.put(key, photo.bytes, {
     httpMetadata: { contentType: photo.type },
     customMetadata: { agent: agentId, kind },
@@ -68,7 +71,8 @@ export async function storeEvidence(
     ...(photo.facts.lat === undefined ? {} : { exif_lat: photo.facts.lat }),
     ...(photo.facts.lng === undefined ? {} : { exif_lng: photo.facts.lng }),
   });
-  if (!result.ok) await env.EVIDENCE.delete(key);
+  // Refused, or the same photo already recorded (sent again): this copy isn't needed.
+  if (!result.ok || result.value.repeated) await env.EVIDENCE.delete(key);
   return result;
 }
 

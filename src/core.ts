@@ -278,8 +278,15 @@ export interface FieldApi {
   sighting(
     agentId: string,
     claimId: string,
-    sighting: { lat: number; lng: number; accuracy_m?: number; taken_at: number },
-  ): Promise<Result<Claim>>;
+    sighting: {
+      lat: number;
+      lng: number;
+      accuracy_m?: number;
+      taken_at: number;
+      /** When this photo is already the claim's, the sighting is too (repeated: true). */
+      photo_sha256?: string;
+    },
+  ): Promise<Result<Claim & { repeated?: true }>>;
   evidence(
     agentId: string,
     claimId: string,
@@ -291,7 +298,7 @@ export interface FieldApi {
       exif_lat?: number;
       exif_lng?: number;
     },
-  ): Promise<Result<{ id: string }>>;
+  ): Promise<Result<{ id: string; repeated?: true }>>;
   myClaims(agentId: string): Promise<Result<MyClaim[]>>;
   earnings(agentId: string): Promise<Result<Earnings>>;
   openTicket(

@@ -242,6 +242,9 @@ export class FieldApi extends WorkerEntrypoint {
     const c = s.claims.get(claimId);
     if (!c || c.agent !== id || c.closed_at !== null) return fail('not_found');
     if (sighting.taken_at > now() + 600) return fail('invalid_time');
+    if (sighting.photo_sha256 && (c.photos ?? []).some((p) => p.sha256 === sighting.photo_sha256)) {
+      return ok({ id: c.id, vehicle_id: c.vehicle_id, state: c.state, claimed_at: c.claimed_at, expires_at: c.expires_at, repeated: true });
+    }
     c.state = 'reporting';
     return ok({ id: c.id, vehicle_id: c.vehicle_id, state: c.state, claimed_at: c.claimed_at, expires_at: c.expires_at });
   }
@@ -251,8 +254,12 @@ export class FieldApi extends WorkerEntrypoint {
     if (!c || c.agent !== id || c.closed_at !== null) return fail('not_found');
     if (c.state !== 'reporting') return fail('no_sighting');
     if (s.refuseNext) { s.refuseNext = false; return fail('duplicate_photo'); }
-    if (s.hashes.has(e.sha256)) return fail('duplicate_photo');
+    if (s.hashes.has(e.sha256)) {
+      const held = (c.photos ?? []).find((p) => p.sha256 === e.sha256 && p.kind === e.kind);
+      return held ? ok({ id: held.id, repeated: true }) : fail('duplicate_photo');
+    }
     s.hashes.add(e.sha256);
+    c.photos = [...(c.photos ?? []), { sha256: e.sha256, kind: e.kind, id: 'e-' + s.hashes.size }];
     c.evidence.push(e.kind);
     return ok({ id: 'e-' + s.hashes.size });
   }
