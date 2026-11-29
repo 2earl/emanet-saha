@@ -305,13 +305,20 @@ export class FieldApi extends WorkerEntrypoint {
   async earnings(id) {
     return ok({ payouts: [{ id: 'po-1', plate: '06AB123', gross_kurus: 500000, withholding_kurus: 0,
       net_kurus: 500000, status: 'sent', created_at: now() - 86400, updated_at: now() - 3600 },
+      { id: 'po-gp', plate: '06AB125', gross_kurus: 500000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
+        net_kurus: 400000, status: 'sent', document_kind: 'gider_pusulasi', document_no: 'GP-2026-000004', created_at: now() - 86400, updated_at: now() - 3600 },
       { id: 'po-2', plate: '06AB124', gross_kurus: 500000, kdv_kurus: 100000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
         net_kurus: 500000, status: 'ready', document_kind: 'e_smm', document_no: s.docs?.get('po-2') ?? null, created_at: now() - 86400, updated_at: now() - 3600 }],
       pending_kurus: 500000, paid_kurus: 500000 });
   }
   async payoutDocument(id, payoutId) {
+    const bill_to = { name: '2earl Teknoloji A.Ş.', address: 'Örnek Cad. No:2 İstanbul', taxOffice: 'Kadıköy', vkn: '1111111111' };
+    const base = { gross_kurus: 500000, kdv_kurus: 0, withholding_bp: 2000, withholding_basis: 'GVK 94/2-b', withholding_kurus: 100000,
+      net_kurus: 400000, status: 'sent', delivered_at: now() - 86400, paid_at: now(), plate: '06AB125',
+      agent: { id, name: 'Ali Veli', address: 'Örnek Mah. No:1', vkn: null }, bill_to };
+    if (payoutId === 'po-gp') return ok({ ...base, id: payoutId, document_kind: 'gider_pusulasi', document_no: 'GP-2026-000004', document_at: now() });
     if (payoutId !== 'po-2') return fail('not_found');
-    return ok({ bill_to: { name: '2earl Teknoloji A.Ş.', address: 'Örnek Cad. No:2 İstanbul', taxOffice: 'Kadıköy', vkn: '1111111111' } });
+    return ok({ ...base, id: payoutId, document_kind: 'e_smm', document_no: null, document_at: null });
   }
   async recordPayoutDocument(id, payoutId, input) {
     log('recordPayoutDocument', [id, payoutId, input]);
