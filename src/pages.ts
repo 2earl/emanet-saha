@@ -94,8 +94,11 @@ export function plate(value: string | null, size: '' | 'large' = ''): string {
 }
 
 /** Turkish lira in the page's language: ₺10,000.00 in English, ₺10.000,00 in Turkish. */
-export const lira = (kurus: number) =>
-  `<span translate="no">₺${(kurus / 100).toLocaleString(currentLocale() === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+/** An amount as plain text, for sentences that are escaped as a whole. */
+export const liraText = (kurus: number) =>
+  `₺${(kurus / 100).toLocaleString(currentLocale() === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const lira = (kurus: number) => `<span translate="no">${liraText(kurus)}</span>`;
 
 /** A day and time in Turkey, where agents work: 27.11 14:05 (27 Nov 14:05), src/dates.ts. */
 export const clock = (unix: number) =>
@@ -1433,7 +1436,7 @@ function yearTable(e: Earnings): string {
       <h2 class="section-title">${esc(L('By year', 'Yıllara göre'))}</h2>
       ${
         over
-          ? `<p class="error" role="status">${esc(L(`In ${now.year} you have earned more on gider pusulası than the limit Emanet’s accountant set (${lira(limit).replace(/<[^>]+>/g, '')}). Consider registering for tax: talk to a tax adviser. Your payments go on; from then on you would issue your own e-Fatura or e-SMM.`, `${now.year} yılında gider pusulasıyla kazancınız Emanet’in mali müşavirinin belirlediği sınırı (${lira(limit).replace(/<[^>]+>/g, '')}) aştı. Vergi mükellefiyeti açmayı düşünün: bir mali müşavire danışın. Ödemeleriniz sürer; o andan itibaren kendi e-Faturanızı veya e-SMM’nizi düzenlersiniz.`))}</p>`
+          ? `<p class="error" role="status">${esc(L(`In ${now.year} you have earned more on gider pusulası than the limit Emanet’s accountant set (${liraText(limit)}). Consider registering for tax: talk to a tax adviser. Your payments go on; from then on you would issue your own e-Fatura or e-SMM.`, `${now.year} yılında gider pusulasıyla kazancınız Emanet’in mali müşavirinin belirlediği sınırı (${liraText(limit)}) aştı. Vergi mükellefiyeti açmayı düşünün: bir mali müşavire danışın. Ödemeleriniz sürer; o andan itibaren kendi e-Faturanızı veya e-SMM’nizi düzenlersiniz.`))}</p>`
           : ''
       }
       <div class="table-wrap"><table><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
