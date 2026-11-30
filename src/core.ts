@@ -305,6 +305,8 @@ export interface FieldApi {
   /** An unexpected error: a route pattern and an error's name, for staff's System page. */
   reportError(event: string, detail: string): Promise<void>;
   register(agentId: string): Promise<Result<null>>;
+  /** Whether Emanet is still a preview (emanet-core docs/DESIGN.md §23). */
+  status(): Promise<Result<{ preview: boolean; testing: boolean }>>;
   profile(agentId: string): Promise<Result<AgentProfile>>;
   updateProfile(agentId: string, input: ProfileInput): Promise<Result<null>>;
   requestEmailCode(

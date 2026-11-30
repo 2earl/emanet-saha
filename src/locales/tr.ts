@@ -18,6 +18,12 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    Preview: 'Ön izleme',
+    'Emanet does not provide its service yet: the company that will run it is still being set up and the agreements are drafts. No applications are accepted and no work is paid.':
+      'Emanet henüz hizmet vermiyor: işletecek şirketin kuruluşu sürüyor ve sözleşmeler taslak. Başvuru kabul edilmiyor, hiçbir iş için ödeme yapılmıyor.',
+    'Not taking applications yet': 'Henüz başvuru alınmıyor',
+    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz saha görevlisi alamıyor. Hakkınızda hiçbir şey kaydedilmedi. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
     'That isn’t an e-document number: three characters, the year and nine digits, like ABC2026000000001.':
       'Bu bir e-belge numarası değil: üç karakter, yıl ve dokuz rakam, ör. ABC2026000000001.',
     'The document’s date must be on or after the delivery and not in the future.':

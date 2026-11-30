@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ORIGIN, callsOf, coreHooks, post, request, signIn, upload } from './helpers';
+import { forgetPreview } from '../src/preview';
 import { jpegWithExif } from './jpeg';
 
 beforeEach(async () => {
@@ -25,6 +26,28 @@ async function claimed(cookie: string): Promise<string> {
   expect(response.status).toBe(303);
   return (response.headers.get('Location') ?? '').replace('/claims/', '');
 }
+
+describe('preview', () => {
+  it('says so on every page and starts no new application', async () => {
+    await coreHooks().testPreview(true);
+    forgetPreview();
+    try {
+      expect(await (await request('/')).text()).toContain('class="preview-note"');
+      const cookie = await signIn('new-preview-person');
+      const closed = await request('/apply', { headers: { Cookie: cookie } });
+      expect(closed.status).toBe(403);
+      const text = await closed.text();
+      expect(text).toContain('Not taking applications yet');
+      expect(text).not.toContain('name="email"');
+      const tr = await (await request('/?lang=tr')).text();
+      expect(tr).toContain('Ön izleme');
+    } finally {
+      await coreHooks().testPreview(false);
+      forgetPreview();
+    }
+    expect(await (await request('/')).text()).not.toContain('class="preview-note"');
+  });
+});
 
 describe('signed out', () => {
   it('offers one way to sign in on the start page, and the rail’s elsewhere', async () => {

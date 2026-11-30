@@ -49,6 +49,7 @@ import {
   withLocale,
 } from './i18n';
 import * as pages from './pages';
+import { isPreview, withPreviewNote } from './preview';
 
 /** Emanet Saha: the field agents' app (emanet-core docs/DESIGN.md §6). */
 
@@ -294,6 +295,18 @@ export function createApp(now: () => number) {
     if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
   });
 
+  // Preview (emanet-core docs/DESIGN.md §23): every page says Emanet isn't serving yet. Added
+  // before the page is translated, so the note is in the reader's language.
+  app.use('*', async (c: AppContext, next) => {
+    await next();
+    if (!(c.res.headers.get('Content-Type') ?? '').startsWith('text/html')) return;
+    if (!(await isPreview(c.env))) return;
+    const page = await c.res.text();
+    const headers = new Headers(c.res.headers);
+    headers.delete('Content-Length');
+    c.res = new Response(withPreviewNote(page), { status: c.res.status, headers });
+  });
+
   const uid = (c: AppContext) => c.get('session')?.uid ?? '';
   const agent = (c: AppContext) => c.get('agent');
   const nav = (c: AppContext): pages.Nav => ({
@@ -341,6 +354,17 @@ export function createApp(now: () => number) {
             { signedIn: false },
             'Account deleted',
             'This 2earl account was deleted. Sign in with another account to use Emanet Saha.',
+          ),
+          403,
+        );
+      }
+      // A preview takes no new applications: nothing is created in their name.
+      if (!registered.ok && registered.error === 'preview') {
+        return c.html(
+          pages.problem(
+            { signedIn: true },
+            'Not taking applications yet',
+            'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.',
           ),
           403,
         );
