@@ -4626,3 +4626,16 @@ h2.section-title {
 .call-change[open] > summary {
   margin-bottom: 0.6rem;
 }
+
+/* Preview (emanet-core docs/DESIGN.md §23): on every page until Emanet is cleared to serve. */
+.preview-note {
+  margin: 0 0 1.25rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--rule, #d8d4cc);
+  border-left: 4px solid var(--wait, #9a6412);
+  border-radius: 6px;
+  background: var(--paper, #fff);
+}
+.preview-note strong {
+  margin-right: 0.35rem;
+}

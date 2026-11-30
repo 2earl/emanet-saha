@@ -92,10 +92,14 @@ function requestsFor(id) {
   }
   return s.requests.get(id);
 }
+let preview = false;
 export class FieldApi extends WorkerEntrypoint {
+  async status() { return ok({ preview, testing: false }); }
+  async testPreview(on) { preview = on; }
   async register(id) {
     log('register', [id]);
     if (id.startsWith('deleted-')) return fail('account_deleted');
+    if (preview && !agentFor(id)) return fail('preview');
     if (!agentFor(id)) s.agents.set(id, { status: 'applied', legal_name: null, city: null, phone: null, iban: null,
       iban_verified: false, tax_profile: 'individual', vkn: null, terms_version: null, current_terms: TERMS,
       submitted_at: null, strikes: 0, open_claims: 0, email: null, id_given: false, birth_year: null });
@@ -381,7 +385,7 @@ export class FieldApi extends WorkerEntrypoint {
     t.ticket.status = 'answered';
   }
   async testCalls() { return s.calls; }
-  async testReset() { seed(); }
+  async testReset() { seed(); preview = false; }
   async testRefuseNextPhoto() { s.refuseNext = true; }
   async testReject(claimId, note) { const c = s.claims.get(claimId); c.closed_at = now(); c.close_reason = 'rejected'; c.close_note = note; }
 }

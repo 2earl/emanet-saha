@@ -95,6 +95,7 @@ export function upload(
 }
 
 interface CoreTestHooks {
+  testPreview(on: boolean): Promise<void>;
   testCalls(): Promise<unknown[][]>;
   testReset(): Promise<void>;
   testRefuseErasure(id: string): Promise<void>;
