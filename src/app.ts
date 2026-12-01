@@ -154,6 +154,7 @@ const DONE: Record<string, string> = {
   answered: 'Sent. We’ll look at it.',
   erasure_requested: 'We have your request. We’ll email you our decision.',
   erasure_withdrawn: 'Your request is withdrawn. Nothing was erased.',
+  reregistered: 'You can apply again. Fill in your details and send a new application.',
   ticket_sent: 'Sent. We answer here and email you when we do.',
   ticket_replied: 'Sent.',
   ticket_closed: 'Closed.',
@@ -376,8 +377,14 @@ export function createApp(now: () => number) {
     // Support messages 2earl has answered: shown on every page until they are read.
     const tickets = await core(c.env).myTickets(session.uid);
     c.set('answers', tickets.ok ? tickets.value.filter((t) => t.status === 'answered').length : 0);
-    // An erased account can read what happened and the legal texts, nothing else.
-    if (unwrap(profile).erased) return c.html(pages.waiting(nav(c), unwrap(profile)));
+    // An erased account can read what happened and the legal texts, or register again if eligible.
+    if (unwrap(profile).erased) {
+      if (c.req.method === 'POST' && c.req.path === '/reregister') {
+        await next();
+        return undefined;
+      }
+      return c.html(pages.waiting(nav(c), unwrap(profile)));
+    }
     await next();
     return undefined;
   };
@@ -786,6 +793,37 @@ export function createApp(now: () => number) {
     const result = await core(c.env).withdrawErasure(uid(c));
     if (!result.ok) return myData(c, errorText(result.error), 422);
     return c.redirect('/privacy?done=erasure_withdrawn', 303);
+  });
+
+  app.post('/reregister', async (c) => {
+    const result = await core(c.env).reregister(uid(c));
+    if (!result.ok) {
+      if (result.error === 'account_deleted') {
+        const session = c.get('session');
+        if (session) await endWebSession(c.env, session);
+        setCookie(c, SESSION_COOKIE, '', 0);
+        return c.html(
+          pages.problem(
+            { signedIn: false },
+            'Account deleted',
+            'This 2earl account was deleted. Sign in with another account to use Emanet Saha.',
+          ),
+          403,
+        );
+      }
+      if (result.error === 'preview') {
+        return c.html(
+          pages.problem(
+            nav(c),
+            'Not taking applications yet',
+            'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.',
+          ),
+          403,
+        );
+      }
+      return c.html(pages.waiting(nav(c), agent(c)), result.error === 'agent_banned' ? 403 : 422);
+    }
+    return c.redirect('/apply?done=reregistered', 303);
   });
 
   // ---- Vehicles and claims ----------------------------------------------------------------------

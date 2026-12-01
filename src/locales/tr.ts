@@ -428,5 +428,7 @@ export const tr: Catalog = {
     'Verified before you start': 'Başlamadan önce doğrulama',
     'Lawful, hands-off process': 'Yasal ve müdahalesiz süreç',
     'Private, audited addresses': 'Gizli ve denetimli adresler',
+    'You can apply again. Fill in your details and send a new application.':
+      'Yeniden başvurabilirsiniz. Bilgilerinizi doldurup yeni bir başvuru gönderin.',
   },
 };
