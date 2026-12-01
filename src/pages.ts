@@ -913,7 +913,11 @@ export function waiting(
         ? `<h1>Your account is suspended</h1><p class="lede">You can’t hold vehicles at the moment. 2earl will contact you.</p>
            <p class="panel" translate="no">${esc(L('The reason was sent to your email address. Payment for deliveries already confirmed is not affected. To object, reply to that email.', 'Gerekçe e-posta adresinize gönderildi. Onaylanmış teslimlerinizin ödemesi bundan etkilenmez. İtiraz etmek için o e-postayı yanıtlayın.'))}</p>`
         : profile.erased
-          ? `<div translate="no"><h1>${esc(L('Your data was erased', 'Verileriniz silindi'))}</h1><p class="lede">${esc(L('This Emanet Saha account is closed and your personal data was removed from it. Records the law requires us to keep stay until their period ends.', 'Bu Emanet Saha hesabı kapatıldı ve kişisel verileriniz hesaptan kaldırıldı. Mevzuat gereği saklanması zorunlu kayıtlar süresi dolana kadar tutulur.'))}</p><p><a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p></div>`
+          ? `<div translate="no"><h1>${esc(L('Your data was erased', 'Verileriniz silindi'))}</h1><p class="lede">${esc(L('This Emanet Saha account is closed and your personal data was removed from it. Records the law requires us to keep stay until their period ends.', 'Bu Emanet Saha hesabı kapatıldı ve kişisel verileriniz hesaptan kaldırıldı. Mevzuat gereği saklanması zorunlu kayıtlar süresi dolana kadar tutulur.'))}</p>${
+              profile.can_reregister
+                ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can start a fresh field agent application with your 2earl account. Your identity, phone, IBAN and documents will be checked again.', '2earl hesabınızla yeni bir saha görevlisi başvurusu başlatabilirsiniz. Kimliğiniz, telefonunuz, IBAN’ınız ve belgeleriniz yeniden incelenir.'))}</p><form method="post" action="/reregister"><button type="submit">${esc(L('Register again', 'Yeniden kaydol'))}</button></form></section>`
+                : ''
+            }<p><a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p></div>`
           : `<h1>Your account is closed</h1><p class="lede">You can no longer work as an agent.</p>`;
   return layout(STATUS_TEXT[profile.status], nav, body);
 }
@@ -2020,7 +2024,7 @@ export function myData(
       <p><a href="https://login.2earl.com/account">${esc(L('Download a copy of your data from your 2earl account', 'Verilerinizin bir kopyasını 2earl hesabınızdan indirin'))}</a> · <a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p>
     </div>`;
   const what = `<ul>
-      <li>${esc(L('Your account is closed for good. Vehicles you hold are released.', 'Hesabınız kalıcı olarak kapatılır. Üstlendiğiniz araçlar bırakılır.'))}</li>
+      <li>${esc(L('Your personal data is removed and vehicles you hold are released. Unless your account was banned, you can register again later with your 2earl account.', 'Kişisel verileriniz kaldırılır ve üstlendiğiniz araçlar bırakılır. Hesabınız yasaklanmadıysa daha sonra 2earl hesabınızla yeniden kaydolabilirsiniz.'))}</li>
       <li>${esc(L('Your details, documents and identity-check records are removed from our working systems.', 'Bilgileriniz, belgeleriniz ve kimlik doğrulama kayıtlarınız çalışan sistemlerimizden kaldırılır.'))}</li>
       <li>${esc(L('Payment and accounting records stay as long as the law requires (ten years).', 'Ödeme ve muhasebe kayıtları mevzuatın gerektirdiği süre (on yıl) boyunca tutulur.'))}</li>
       <li>${esc(L(`A sealed (encrypted) copy of what was removed is kept in a separate, restricted archive for at most ${String(view.archive_years)} years, only for legal obligations and possible disputes. Only an authorised administrator can open it, with a written reason, and each opening is recorded. It is destroyed when the period ends. The file of a criminal record is never kept.`, `Kaldırılan verilerin şifreli bir kopyası, yalnızca hukuki yükümlülükler ve olası uyuşmazlıklar için, ayrı ve erişimi kısıtlı bir arşivde en çok ${String(view.archive_years)} yıl saklanır. Bu arşivi yalnızca yetkili bir yönetici, gerekçe yazarak açabilir ve her erişim kaydedilir. Süre sonunda yok edilir. Adli sicil kaydı dosyası hiçbir şekilde saklanmaz.`))}</li>

@@ -105,11 +105,24 @@ export class FieldApi extends WorkerEntrypoint {
       submitted_at: null, strikes: 0, open_claims: 0, email: null, id_given: false, birth_year: null });
     return ok(null);
   }
+  async reregister(id) {
+    log('reregister', [id]);
+    if (id.startsWith('deleted-')) return fail('account_deleted');
+    if (preview) return fail('preview');
+    const a = agentFor(id);
+    if (!a || !(a.erased ?? id.startsWith('erased-'))) return fail('not_erased');
+    if (id.startsWith('erased-banned')) return fail('agent_banned');
+    s.agents.set(id, { status: 'applied', erased: false, legal_name: null, city: null, phone: null, iban: null,
+      iban_verified: false, tax_profile: 'individual', vkn: null, terms_version: null, current_terms: TERMS,
+      submitted_at: null, strikes: 0, open_claims: 0, email: null, id_given: false, birth_year: null });
+    return ok(null);
+  }
   async profile(id) {
     const a = agentFor(id);
     if (!a) return fail('not_found');
-    if (id.startsWith('erased-')) return ok({ ...a, status: 'banned', erased: true, requests_open: 0 });
-    return ok({ ...a, requests_open: requestsFor(id).filter((r) => r.status === 'open').length });
+    const isErased = a.erased ?? id.startsWith('erased-');
+    if (isErased) return ok({ ...a, status: 'banned', erased: true, can_reregister: !id.startsWith('erased-banned'), requests_open: 0 });
+    return ok({ ...a, erased: false, can_reregister: false, requests_open: requestsFor(id).filter((r) => r.status === 'open').length });
   }
   async requests(id) { return ok(requestsFor(id)); }
   async journey(id) {

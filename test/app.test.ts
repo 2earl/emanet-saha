@@ -874,9 +874,26 @@ describe('my data', () => {
     const erased = await signIn('erased-1');
     for (const path of ['/hunts', '/account', '/privacy', '/requests', '/apply']) {
       const response = await request(path, { headers: { Cookie: erased } });
-      expect(await response.text(), path).toContain('Your data was erased');
+      const html = await response.text();
+      expect(html, path).toContain('Your data was erased');
+      expect(html, path).toContain('action="/reregister"');
     }
     expect((await post('/privacy/erase', erased, { confirm: '1' })).status).toBe(200);
     expect(await callsOf('requestErasure')).toEqual([]);
+
+    const re = await post('/reregister', erased, {});
+    expect(re.status).toBe(303);
+    expect(re.headers.get('Location')).toBe('/apply?done=reregistered');
+    expect(await callsOf('reregister')).toEqual([['erased-1']]);
+    const apply = await (
+      await request('/apply?done=reregistered', { headers: { Cookie: erased } })
+    ).text();
+    expect(apply).toContain('You can apply again.');
+
+    const banned = await signIn('erased-banned-1');
+    const bannedPage = await (await request('/hunts', { headers: { Cookie: banned } })).text();
+    expect(bannedPage).toContain('Your data was erased');
+    expect(bannedPage).not.toContain('action="/reregister"');
+    expect((await post('/reregister', banned, {})).status).toBe(403);
   });
 });

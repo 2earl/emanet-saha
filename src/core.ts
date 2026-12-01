@@ -52,8 +52,10 @@ export interface AgentProfile {
   /** What staff asked the applicant to correct, while the application is back with them. */
   review_note?: string | null;
   address?: string | null;
-  /** The person's data was erased; the account can't be used. */
+  /** The person's data was erased; the account can't be used until re-registered. */
   erased?: boolean;
+  /** True when the agent was erased on request (not banned) and may register again. */
+  can_reregister?: boolean;
   /** Things staff asked for that wait for the agent. */
   requests_open?: number;
 }
@@ -305,6 +307,7 @@ export interface FieldApi {
   /** An unexpected error: a route pattern and an error's name, for staff's System page. */
   reportError(event: string, detail: string): Promise<void>;
   register(agentId: string): Promise<Result<null>>;
+  reregister(agentId: string): Promise<Result<null>>;
   /** Whether Emanet is still a preview (emanet-core docs/DESIGN.md §23). */
   status(): Promise<Result<{ preview: boolean; testing: boolean }>>;
   profile(agentId: string): Promise<Result<AgentProfile>>;
