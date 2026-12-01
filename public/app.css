@@ -4238,7 +4238,8 @@ h2.section-title {
 
 .combo-list {
   position: absolute;
-  z-index: 30;
+  /* Above the phone's bottom tab bar (30), so a list opened low on the screen isn't hidden. */
+  z-index: 40;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
@@ -4427,7 +4428,7 @@ h2.section-title {
   border: 1px solid var(--wait);
   border-left-width: 4px;
   border-radius: var(--radius);
-  background: var(--paper);
+  background: var(--wait-tint);
   font-weight: 600;
 }
 
@@ -4633,9 +4634,24 @@ h2.section-title {
   padding: 0.8rem 1rem;
   border: 1px solid var(--rule, #d8d4cc);
   border-left: 4px solid var(--wait, #9a6412);
-  border-radius: 6px;
-  background: var(--paper, #fff);
+  border-radius: var(--radius-lg, 0.75rem);
+  background: var(--wait-tint, #fbf0dc);
 }
 .preview-note strong {
   margin-right: 0.35rem;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.75rem;
+  margin-inline-start: 0.45rem;
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+
+.copy-btn.copied {
+  border-color: var(--good);
+  color: var(--good);
 }

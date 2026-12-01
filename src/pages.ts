@@ -1199,16 +1199,15 @@ export function claim(
   const watermark = `<div class="watermark" aria-hidden="true" translate="no">${stamp.repeat(40)}</div>`;
   const places = d.places
     .map((p) => {
+      const fullAddress = `${p.address}, ${p.district}, ${p.city}`;
       const query =
-        p.lat !== null && p.lng !== null
-          ? `${String(p.lat)},${String(p.lng)}`
-          : `${p.address}, ${p.district}, ${p.city}`;
+        p.lat !== null && p.lng !== null ? `${String(p.lat)},${String(p.lng)}` : fullAddress;
       const q = encodeURIComponent(query);
       return `<li class="place">
         <strong>${PLACE_KIND[p.kind] ?? data(p.kind)}</strong>
         <p translate="no">${esc(p.address)}<br>${esc(`${p.district}, ${p.city}`)}</p>
         ${p.note ? `<p class="hint">${data(p.note)}</p>` : ''}
-        <p class="links"><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" rel="noreferrer" target="_blank">Google Maps</a> · <a href="https://maps.apple.com/?q=${q}" rel="noreferrer" target="_blank">Apple Maps</a></p>
+        <p class="links"><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" rel="noreferrer" target="_blank">Google Maps</a> · <a href="https://maps.apple.com/?q=${q}" rel="noreferrer" target="_blank">Apple Maps</a> <button type="button" class="secondary copy-btn" data-copy="${attr(fullAddress)}">Copy</button></p>
       </li>`;
     })
     .join('');

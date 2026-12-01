@@ -416,5 +416,6 @@ export const tr: Catalog = {
       'Şu an aradığınız araçlar ve öncekilere ne olduğu.',
     'Your account': 'Hesabınız',
     More: 'Diğer',
+    Copy: 'Kopyala',
   },
 };
