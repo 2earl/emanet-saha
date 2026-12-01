@@ -460,7 +460,7 @@
     if (status) status.textContent = text;
   };
   const tr = document.documentElement.lang === 'tr';
-  navigator.geolocation.watchPosition(
+  const watchId = navigator.geolocation.watchPosition(
     (position) => {
       set('lat', position.coords.latitude.toFixed(6));
       set('lng', position.coords.longitude.toFixed(6));
@@ -481,6 +481,7 @@
     },
     { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 },
   );
+  window.addEventListener('pagehide', () => navigator.geolocation.clearWatch(watchId));
 })();
 
 // Emanet Saha: the vehicle list starts in the province the agent is standing in. The phone's
@@ -626,8 +627,8 @@
   const tr = document.documentElement.lang === 'tr';
   const say = {
     kept: tr
-      ? 'Bağlantı yok: fotoğraf bu telefonda saklandı ve internet gelince kendiliğinden gönderilecek. Aracı gördüyseniz şimdi 112’yi arayın; arama için veri gerekmez.'
-      : 'No connection: the photo is kept on this phone and will be sent by itself when you are online. If you see the vehicle, call 112 now; a call needs no data.',
+      ? 'Şu an gönderilemedi: fotoğraf bu telefonda saklandı ve bağlantı düzelince kendiliğinden gönderilecek. Aracı gördüyseniz şimdi 112’yi arayın; arama için veri gerekmez.'
+      : 'Couldn’t send just now: the photo is kept on this phone and will be sent by itself as soon as it can. If you see the vehicle, call 112 now; a call needs no data.',
     waiting: (n) =>
       tr
         ? `${n} gönderim bu telefonda bekliyor; internet gelince gönderilecek.`
@@ -697,8 +698,18 @@
     response.ok && response.redirected && !new URL(response.url).pathname.startsWith('/signin');
   const toSignIn = (response) =>
     response.redirected && new URL(response.url).pathname.startsWith('/signin');
+  // The server (or Cloudflare in front of it) couldn't take it just now: an outage, a deploy, too
+  // many requests. Nothing was decided, so it is kept and tried again, never thrown away.
+  const transient = (response) =>
+    response.status >= 500 || response.status === 429 || response.status === 408;
 
   let flushing = false;
+  // While online the 'online' event won't fire again, so server trouble gets a timed retry.
+  let retryTimer = 0;
+  const retry = () => {
+    window.clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => void flush(), 30_000);
+  };
   const flush = async () => {
     if (flushing || !navigator.onLine) return;
     flushing = true;
@@ -707,16 +718,22 @@
       if (!waiting?.length) return show('');
       show(say.sending);
       let refused = false;
-      for (const item of waiting) {
+      for (const [index, item] of waiting.entries()) {
+        const left = waiting.length - index;
         let response;
         try {
           response = await post(item.action, item.fields);
         } catch {
           // Still no network: try again later.
-          return show(say.waiting(waiting.length));
+          return show(say.waiting(left));
         }
         // Signed out meanwhile: keep it; it goes after the next sign-in.
-        if (toSignIn(response)) return show(say.waiting(waiting.length));
+        if (toSignIn(response)) return show(say.waiting(left));
+        // Server trouble: keep this one and the rest for the next try.
+        if (transient(response)) {
+          retry();
+          return show(say.waiting(left));
+        }
         await remove(item.id);
         if (!accepted(response)) refused = true;
       }
@@ -750,11 +767,12 @@
         window.location.assign(response.url);
         return;
       }
-      if (response) {
+      if (response && !transient(response)) {
         // The server answered but said no: send it the ordinary way to show its reason.
         HTMLFormElement.prototype.submit.call(form);
         return;
       }
+      // No answer, or server trouble: keep it on the phone and send it later.
       try {
         await add({ action: form.action, fields, saved_at: Date.now() });
         unlock();
@@ -772,6 +790,10 @@
   }
 
   window.addEventListener('online', () => void flush());
+  // Back to the app after a while (the phone was in a pocket): try what is waiting.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void flush();
+  });
   void all()
     .then((waiting) => {
       if (waiting?.length) {
@@ -780,4 +802,32 @@
       }
     })
     .catch(() => {});
+})();
+
+// One-tap copy for vehicle addresses on mobile (buttons carry data-copy).
+(() => {
+  if (!window.navigator?.clipboard?.writeText) return;
+  const tr = document.documentElement.lang === 'tr';
+  const done = tr ? 'Kopyalandı' : 'Copied';
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    const button =
+      target && typeof target.closest === 'function' ? target.closest('button[data-copy]') : null;
+    if (!button) return;
+    const text = button.dataset.copy;
+    if (!text) return;
+    const label = button.dataset.label || button.textContent || '';
+    button.dataset.label = label;
+    void window.navigator.clipboard.writeText(text).then(() => {
+      button.textContent = done;
+      button.classList.add('copied');
+      window.clearTimeout(Number(button.dataset.timer || 0));
+      button.dataset.timer = String(
+        window.setTimeout(() => {
+          button.textContent = button.dataset.label || label;
+          button.classList.remove('copied');
+        }, 1800),
+      );
+    });
+  });
 })();
