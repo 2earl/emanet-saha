@@ -253,15 +253,46 @@ export function home(): string {
   return layout(
     'Field agents',
     { signedIn: false },
-    `<section class="hero">
-      ${scene('road')}
-      <h1>Find vehicles with seizure orders. Get paid when they reach custody.</h1>
-      <p class="lede">Creditors list vehicles that a court office has ordered to be taken. You look for them, and when you see one, you call the police. You are paid once the vehicle is in a custodian car park.</p>
-      <p><a class="button" href="/signin">Sign in with 2earl</a></p>
-      <ul>
-        <li>Identity checked before you start: your ID card, your phone, an IBAN in your own name.</li>
-        <li>You never touch a vehicle, never tow it, never follow a person.</li>
-        <li>Addresses are shown only while you hold a vehicle, and every view is recorded.</li>
+    `<section class="auth-gate auth-saha">
+      <div class="auth-intro">
+        <p class="auth-eyebrow">${icon('car')}<span>Field agents</span></p>
+        <h1>Find vehicles with seizure orders. Get paid when they reach custody.</h1>
+        <p class="lede">Creditors list vehicles that a court office has ordered to be taken. You look for them, and when you see one, you call the police. You are paid once the vehicle is in a custodian car park.</p>
+      </div>
+      <div class="auth-card">
+        <div class="auth-card-head">
+          <span class="auth-emblem">${icon('user')}</span>
+          <div>
+            <h2>Sign in or apply</h2>
+            <p class="hint">Sign in with your 2earl account to continue, or apply as a new field agent.</p>
+          </div>
+        </div>
+        <a class="button auth-cta" href="/signin"><span>Sign in with 2earl</span>${icon('arrow')}</a>
+        <p class="auth-trust">${icon('wallet')}<span>Paid to your own IBAN after custody is confirmed</span></p>
+        <p class="auth-foot">Emanet is a private service of 2earl, not a public authority. <a href="https://emanet.dev">See how it works</a></p>
+      </div>
+      <ul class="auth-points">
+        <li>
+          <span class="auth-badge">${icon('agents')}</span>
+          <div>
+            <strong>Verified before you start</strong>
+            <p>Identity checked before you start: your ID card, your phone, an IBAN in your own name.</p>
+          </div>
+        </li>
+        <li>
+          <span class="auth-badge">${icon('privacy')}</span>
+          <div>
+            <strong>Lawful, hands-off process</strong>
+            <p>You never touch a vehicle, never tow it, never follow a person.</p>
+          </div>
+        </li>
+        <li>
+          <span class="auth-badge">${icon('lock')}</span>
+          <div>
+            <strong>Private, audited addresses</strong>
+            <p>Addresses are shown only while you hold a vehicle, and every view is recorded.</p>
+          </div>
+        </li>
       </ul>
     </section>`,
   );

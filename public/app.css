@@ -4655,3 +4655,246 @@ h2.section-title {
   border-color: var(--good);
   color: var(--good);
 }
+
+/* ==================================================================================================
+   Signed-out login gate (2earl Theme v1, mobile-first)
+   ================================================================================================== */
+.shell.bare main:has(.auth-gate) {
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 5vh, 3.75rem);
+}
+
+.auth-saha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 24.5rem);
+  grid-template-areas:
+    'intro card'
+    'points card';
+  column-gap: clamp(1.75rem, 4vw, 3.5rem);
+  row-gap: 1.5rem;
+  align-items: start;
+}
+
+.auth-intro {
+  grid-area: intro;
+}
+
+.auth-saha .auth-card {
+  grid-area: card;
+  align-self: center;
+}
+
+.auth-saha .auth-points {
+  grid-area: points;
+}
+
+.auth-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.9rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--link);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.auth-eyebrow .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.auth-intro h1 {
+  margin: 0 0 0.8rem;
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.auth-intro .lede {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.auth-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-points li {
+  display: grid;
+  grid-template-columns: 2.35rem minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.auth-badge {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.65rem;
+  background: var(--brand-tint);
+  color: var(--link);
+}
+
+.auth-badge .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.auth-points strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.95rem;
+  color: var(--fg);
+}
+
+.auth-points p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.auth-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.65rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--fg) 5%, transparent),
+    0 14px 36px -12px color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #ed1c24 0 25%,
+    #f15a24 25% 50%,
+    #f7931e 50% 75%,
+    #fbb03b 75% 100%
+  );
+}
+
+.auth-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin-bottom: 1.35rem;
+}
+
+.auth-emblem {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  color: var(--link);
+}
+
+.auth-emblem .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.auth-card-head h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+.auth-card-head .hint {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.auth-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 3.1rem;
+  padding: 0.8rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-cta .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform 0.15s ease;
+}
+
+.auth-cta:hover .icon {
+  transform: translateX(2px);
+}
+
+.auth-trust {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.auth-trust .icon {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.1rem;
+  color: var(--link);
+}
+
+.auth-foot {
+  margin: 1.1rem 0 0;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 56rem) {
+  .auth-saha {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'intro'
+      'card'
+      'points';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-cta .icon {
+    transition: none;
+  }
+}
