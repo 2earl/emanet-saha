@@ -417,5 +417,16 @@ export const tr: Catalog = {
     'Your account': 'Hesabınız',
     More: 'Diğer',
     Copy: 'Kopyala',
+    'Sign in or apply': 'Giriş yapın veya başvurun',
+    'Sign in with your 2earl account to continue, or apply as a new field agent.':
+      'Devam etmek için 2earl hesabınızla giriş yapın veya yeni saha görevlisi olarak başvurun.',
+    'Paid to your own IBAN after custody is confirmed':
+      'Yediemin teslimi onaylandığında kendi IBAN’ınıza ödeme yapılır',
+    'Emanet is a private service of 2earl, not a public authority.':
+      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir.',
+    'See how it works': 'Nasıl işlediğini görün',
+    'Verified before you start': 'Başlamadan önce doğrulama',
+    'Lawful, hands-off process': 'Yasal ve müdahalesiz süreç',
+    'Private, audited addresses': 'Gizli ve denetimli adresler',
   },
 };
