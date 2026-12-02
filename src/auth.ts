@@ -1,5 +1,6 @@
 import { hmac, randomToken, base64url, timingSafeEqual, type WebSession } from './http';
 import { DEFAULT_LOCALE, currentLocale } from './i18n';
+import { verifyIdToken } from './oidc-jwt';
 
 /**
  * Signing in with login.2earl.com: authorization code with PKCE, the client identified by its
@@ -38,6 +39,8 @@ export function clientMetadata(env: Env) {
     response_types: ['code'],
     token_endpoint_auth_method: 'none',
     scope: SCOPE,
+    backchannel_logout_uri: `${env.SITE_ORIGIN}/oauth/backchannel-logout`,
+    backchannel_logout_session_required: true,
   };
 }
 
@@ -69,7 +72,7 @@ export async function startSignIn(
     response_type: 'code',
     client_id: clientId(env),
     redirect_uri: redirectUri(env),
-    scope: SCOPE,
+    scope: `openid ${SCOPE}`,
     state,
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: 'S256',
@@ -109,7 +112,13 @@ export async function finishSignIn(
     code: string | null;
     iss: string | null;
   },
-): Promise<{ uid: string; aal2At: number | null; returnTo: string | null }> {
+): Promise<{
+  uid: string;
+  aal2At: number | null;
+  returnTo: string | null;
+  oidcSub: string | null;
+  oidcSid: string | null;
+}> {
   if (!input.cookieValue || !input.state || !input.code) throw new SignInError('incomplete');
   // RFC 9207: the response says which server issued it.
   if (input.iss !== null && input.iss !== env.AUTHORIZATION_SERVER) throw new SignInError('issuer');
@@ -143,17 +152,23 @@ export async function finishSignIn(
     }),
   );
   if (!response.ok) throw new SignInError(`token ${String(response.status)}`);
-  const { access_token: token } = await response.json<{ access_token?: string }>();
+  const { access_token: token, id_token: idToken } = await response.json<{
+    access_token?: string;
+    id_token?: string;
+  }>();
   if (!token) throw new SignInError('no token');
   const validated = await login.validateToken(env.SITE_ORIGIN, token);
   const audience = validated ? [validated.audience].flat() : [];
   if (!validated || !audience.includes(env.SITE_ORIGIN) || !validated.scope.includes(SCOPE)) {
     throw new SignInError('validation');
   }
+  const oidc = idToken ? await verifyIdToken(env, idToken, clientId(env), now) : null;
   return {
     uid: validated.props.uid,
     aal2At: validated.props.aal2At ?? null,
     returnTo: tx.return_to,
+    oidcSub: oidc?.sub ?? null,
+    oidcSid: oidc?.sid ?? null,
   };
 }
 
@@ -162,6 +177,8 @@ export async function createWebSession(
   now: number,
   uid: string,
   aal2At: number | null,
+  oidcSub: string | null = null,
+  oidcSid: string | null = null,
 ): Promise<string> {
   const cookieValue = randomToken();
   await env.DB.batch([
@@ -170,8 +187,8 @@ export async function createWebSession(
       now - SESSION_IDLE_SECONDS,
     ),
     env.DB.prepare(
-      `INSERT INTO web_sessions (id_hash, uid, created_at, last_seen_at, expires_at, aal2_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO web_sessions (id_hash, uid, created_at, last_seen_at, expires_at, aal2_at, oidc_sub, oidc_sid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       await hmac(env.SESSION_PEPPER, `session:${cookieValue}`),
       uid,
@@ -179,6 +196,8 @@ export async function createWebSession(
       now,
       now + SESSION_ABSOLUTE_SECONDS,
       aal2At,
+      oidcSub,
+      oidcSid,
     ),
   ]);
   return cookieValue;
@@ -207,6 +226,32 @@ export async function currentSession(
 
 export async function endWebSession(env: Env, session: WebSession): Promise<void> {
   await env.DB.prepare('DELETE FROM web_sessions WHERE id_hash = ?').bind(session.idHash).run();
+}
+
+/** Ends web sessions matching an OIDC Back-Channel Logout token's `sub` and/or `sid`. */
+export async function endSessionsByOidc(
+  env: Env,
+  claims: { sub: string | null; sid: string | null },
+): Promise<number> {
+  if (claims.sub && claims.sid) {
+    const res = await env.DB.prepare('DELETE FROM web_sessions WHERE oidc_sub = ? AND oidc_sid = ?')
+      .bind(claims.sub, claims.sid)
+      .run();
+    return res.meta.changes;
+  }
+  if (claims.sid) {
+    const res = await env.DB.prepare('DELETE FROM web_sessions WHERE oidc_sid = ?')
+      .bind(claims.sid)
+      .run();
+    return res.meta.changes;
+  }
+  if (claims.sub) {
+    const res = await env.DB.prepare('DELETE FROM web_sessions WHERE oidc_sub = ?')
+      .bind(claims.sub)
+      .run();
+    return res.meta.changes;
+  }
+  return 0;
 }
 
 /** Whether the session's second factor is recent enough for a change. */

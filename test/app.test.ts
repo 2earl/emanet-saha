@@ -897,3 +897,37 @@ describe('my data', () => {
     expect((await post('/reregister', banned, {})).status).toBe(403);
   });
 });
+
+describe('OIDC Back-Channel Logout', () => {
+  it('rejects invalid logout tokens and ends matching web sessions on a valid ES256 logout_token', async () => {
+    const cookie = await signIn('active-1');
+    expect((await request('/hunts', { headers: { Cookie: cookie } })).status).toBe(200);
+
+    const bad = await request('/oauth/backchannel-logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ logout_token: 'invalid' }),
+    });
+    expect(bad.status).toBe(400);
+
+    const authServer = env.AUTH_SERVER as unknown as {
+      testLogoutToken(args: { sub: string; sid: string; aud: string }): Promise<string>;
+    };
+    const logoutToken = await authServer.testLogoutToken({
+      sub: 'pair-active-1',
+      sid: 'sid-active-1',
+      aud: `${ORIGIN}/oauth/client.json`,
+    });
+    const ok = await request('/oauth/backchannel-logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ logout_token: logoutToken }),
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Cache-Control')).toBe('no-store');
+
+    const after = await request('/hunts', { headers: { Cookie: cookie } });
+    expect(after.status).toBe(302);
+    expect(after.headers.get('Location')).toMatch(/^\/signin\?return=/);
+  });
+});

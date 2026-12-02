@@ -14,9 +14,27 @@ const LOGIN = `
 import { WorkerEntrypoint } from 'cloudflare:workers';
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
   .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+const b64json = (obj) => b64(new TextEncoder().encode(JSON.stringify(obj)));
+let kpPromise;
+const getKeys = () => (kpPromise ??= crypto.subtle.generateKey(
+  { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']
+));
+async function signJwt(header, payload) {
+  const { privateKey } = await getKeys();
+  const body = b64json(header) + '.' + b64json(payload);
+  const sig = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' }, privateKey, new TextEncoder().encode(body)
+  );
+  return body + '.' + b64(sig);
+}
 export default class extends WorkerEntrypoint {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/.well-known/jwks.json') {
+      const { publicKey } = await getKeys();
+      const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+      return Response.json({ keys: [{ ...jwk, kid: 'test-k1', use: 'sig', alg: 'ES256' }] });
+    }
     if (url.pathname !== '/oauth/token') return new Response('no', { status: 404 });
     const form = await request.formData();
     const code = String(form.get('code'));
@@ -30,11 +48,23 @@ export default class extends WorkerEntrypoint {
       && form.get('client_id') === 'https://saha.emanet.dev/oauth/client.json'
       && b64(digest) === challenge;
     if (!ok) return Response.json({ error: 'invalid_grant' }, { status: 400 });
-    return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer' });
+    const now = Math.floor(Date.now() / 1000);
+    const id_token = await signJwt(
+      { alg: 'ES256', typ: 'JWT', kid: 'test-k1' },
+      { iss: 'https://login.2earl.com', aud: 'https://saha.emanet.dev/oauth/client.json', sub: 'pair-' + uid, sid: 'sid-' + uid, iat: now, exp: now + 300 },
+    );
+    return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer', id_token });
   }
   async validateToken(resource, token) {
     if (!token.startsWith('token-')) return null;
     return { audience: resource, scope: ['emanet:field'], props: { uid: token.slice(6), aal2At: null } };
+  }
+  async testLogoutToken({ sub, sid, aud }) {
+    const now = Math.floor(Date.now() / 1000);
+    return signJwt(
+      { alg: 'ES256', typ: 'logout+jwt', kid: 'test-k1' },
+      { iss: 'https://login.2earl.com', aud, sub, sid, iat: now, jti: crypto.randomUUID(), events: { 'http://schemas.openid.net/event/backchannel-logout': {} } },
+    );
   }
 }
 `;
