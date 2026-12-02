@@ -5,13 +5,16 @@ import {
   SESSION_ABSOLUTE_SECONDS,
   SIGNIN_TTL_SECONDS,
   SignInError,
+  clientId,
   clientMetadata,
   createWebSession,
   currentSession,
+  endSessionsByOidc,
   endWebSession,
   finishSignIn,
   startSignIn,
 } from './auth';
+import { verifyLogoutToken } from './oidc-jwt';
 import {
   CLASS_PROFILE,
   DOCUMENT_KINDS,
@@ -189,6 +192,7 @@ const PUBLIC_PATHS = new Set([
   '/callback',
   '/signout',
   '/oauth/client.json',
+  '/oauth/backchannel-logout',
   '/robots.txt',
   '/agreement',
   '/terms',
@@ -272,7 +276,7 @@ export function createApp(now: () => number) {
       'session',
       await currentSession(c.env, c.get('now'), readCookie(c.req.header('Cookie'), SESSION_COOKIE)),
     );
-    if (c.req.method === 'POST' && !isSameOrigin(c)) {
+    if (c.req.method === 'POST' && c.req.path !== '/oauth/backchannel-logout' && !isSameOrigin(c)) {
       return c.html(
         pages.problem(
           { signedIn: false },
@@ -472,6 +476,8 @@ export function createApp(now: () => number) {
         uid: user,
         aal2At,
         returnTo,
+        oidcSub,
+        oidcSid,
       } = await finishSignIn(c.env, c.get('now'), {
         cookieValue: readCookie(c.req.header('Cookie'), SIGNIN_COOKIE),
         state: c.req.query('state') ?? null,
@@ -483,7 +489,7 @@ export function createApp(now: () => number) {
       setCookie(
         c,
         SESSION_COOKIE,
-        await createWebSession(c.env, c.get('now'), user, aal2At),
+        await createWebSession(c.env, c.get('now'), user, aal2At, oidcSub, oidcSid),
         SESSION_ABSOLUTE_SECONDS,
       );
       return c.redirect(safeReturnTo(returnTo) ?? '/', 302);
@@ -495,6 +501,21 @@ export function createApp(now: () => number) {
         400,
       );
     }
+  });
+
+  app.post('/oauth/backchannel-logout', async (c) => {
+    const body = await c.req.parseBody();
+    const token = typeof body.logout_token === 'string' ? body.logout_token : '';
+    const claims = token
+      ? await verifyLogoutToken(c.env, token, clientId(c.env), c.get('now'))
+      : null;
+    if (!claims) {
+      c.header('Cache-Control', 'no-store');
+      return c.json({ error: 'invalid_request' }, 400);
+    }
+    await endSessionsByOidc(c.env, claims);
+    c.header('Cache-Control', 'no-store');
+    return c.body(null, 200);
   });
 
   app.post('/signout', async (c) => {
