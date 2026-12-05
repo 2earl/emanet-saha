@@ -55,6 +55,15 @@ export default class extends WorkerEntrypoint {
     );
     return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer', id_token });
   }
+  // The account's language (login DESIGN §4.31), by account ID.
+  async accountLocale(uid) {
+    return (globalThis.locales ??= new Map()).get(uid) ?? null;
+  }
+  async setAccountLocale(uid, locale) {
+    // Kept only for "lang-" accounts, so other tests' ?lang= choices don't follow them.
+    if (uid.startsWith('lang-')) (globalThis.locales ??= new Map()).set(uid, locale);
+    return true;
+  }
   async validateToken(resource, token) {
     if (!token.startsWith('token-')) return null;
     return { audience: resource, scope: ['emanet:field'], props: { uid: token.slice(6), aal2At: null } };
