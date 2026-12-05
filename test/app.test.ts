@@ -931,3 +931,24 @@ describe('OIDC Back-Channel Logout', () => {
     expect(after.headers.get('Location')).toMatch(/^\/signin\?return=/);
   });
 });
+
+describe('one language and one sign-out screen for every 2earl app', () => {
+  it('signs out, then opens login’s sign-out screen', async () => {
+    const cookie = await signIn('lang-person-1');
+    const out = await post('/signout', cookie, {});
+    expect(out.status).toBe(303);
+    const next = new URL(out.headers.get('Location') ?? 'about:blank');
+    expect(next.origin + next.pathname).toBe('https://login.2earl.com/oidc/logout');
+    expect(next.searchParams.get('client_id')).toBe(`${ORIGIN}/oauth/client.json`);
+    expect(next.searchParams.get('post_logout_redirect_uri')).toBe(`${ORIGIN}/`);
+  });
+
+  it('saves a language chosen here on the 2earl account, and follows it over the cookie', async () => {
+    const cookie = await signIn('lang-1');
+    await request('/?lang=tr', { headers: { Cookie: cookie } });
+    // The helpers' requests carry `__Host-lang=en`: the account's Turkish wins.
+    const next = await request('/', { headers: { Cookie: cookie } });
+    expect(next.headers.get('Content-Language')).toBe('tr');
+    expect(next.headers.getSetCookie().join()).toContain('__Host-lang=tr');
+  });
+});
