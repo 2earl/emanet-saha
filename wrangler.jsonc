@@ -43,6 +43,8 @@
   "services": [
     // Token exchange and validation for sign-in, never over the public Internet.
     { "binding": "AUTH_SERVER", "service": "login" },
+    // 2earl staff test the agent journey with their own accounts during a preview (core §23).
+    { "binding": "STAFF", "service": "login", "entrypoint": "StaffDirectory" },
     // Hunts, claims, sightings and evidence, as an agent may see and change them (emanet-core).
     { "binding": "CORE", "service": "emanet-core", "entrypoint": "FieldApi" },
   ],

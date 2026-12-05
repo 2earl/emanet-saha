@@ -22,6 +22,7 @@ import {
   TAX_CLASSES,
   TAX_PROFILES,
   core,
+  isStaffTester,
   type AgentJourney,
   type AgentProfile,
   type EvidenceKind,
@@ -366,7 +367,9 @@ export function createApp(now: () => number) {
     }
     let profile = await core(c.env).profile(session.uid);
     if (!profile.ok && profile.error === 'not_found') {
-      const registered = await core(c.env).register(session.uid);
+      const registered = await core(c.env).register(session.uid, {
+        asStaff: await isStaffTester(c.env, session.uid),
+      });
       // login deleted this account: the session ends here, nothing is created in its name.
       if (!registered.ok && registered.error === 'account_deleted') {
         await endWebSession(c.env, session);
@@ -404,7 +407,9 @@ export function createApp(now: () => number) {
         await next();
         return undefined;
       }
-      return c.html(pages.waiting(nav(c), unwrap(profile)));
+      return c.html(
+        pages.waiting(nav(c), unwrap(profile), null, null, null, await reopens(c, unwrap(profile))),
+      );
     }
     await next();
     return undefined;
@@ -839,8 +844,26 @@ export function createApp(now: () => number) {
     return c.redirect('/privacy?done=erasure_withdrawn', 303);
   });
 
+  /**
+   * Whether "Register again" can work now: not in a preview (core §23), unless the person is 2earl
+   * staff testing. Asked only for an erased agent who may register again.
+   */
+  const reopens = async (c: AppContext, profile: { can_reregister?: boolean }) => {
+    if (!profile.can_reregister) return false;
+    try {
+      const open = await core(c.env).takesApplications({
+        asStaff: await isStaffTester(c.env, uid(c)),
+      });
+      return open.ok ? open.value : false;
+    } catch {
+      return false;
+    }
+  };
+
   app.post('/reregister', async (c) => {
-    const result = await core(c.env).reregister(uid(c));
+    const result = await core(c.env).reregister(uid(c), {
+      asStaff: await isStaffTester(c.env, uid(c)),
+    });
     if (!result.ok) {
       if (result.error === 'account_deleted') {
         const session = c.get('session');
@@ -865,7 +888,10 @@ export function createApp(now: () => number) {
           403,
         );
       }
-      return c.html(pages.waiting(nav(c), agent(c)), result.error === 'agent_banned' ? 403 : 422);
+      return c.html(
+        pages.waiting(nav(c), agent(c), null, null, null, await reopens(c, agent(c))),
+        result.error === 'agent_banned' ? 403 : 422,
+      );
     }
     return c.redirect('/apply?done=reregistered', 303);
   });

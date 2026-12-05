@@ -47,6 +47,34 @@ describe('preview', () => {
     }
     expect(await (await request('/')).text()).not.toContain('class="preview-note"');
   });
+
+  it('lets an erased agent register again only once it opens, and 2earl staff at any time', async () => {
+    await coreHooks().testPreview(true);
+    forgetPreview();
+    try {
+      // An ordinary erased agent: told when it opens, never shown a button that can only refuse.
+      const erased = await signIn('erased-preview-1');
+      const page = await (await request('/apply', { headers: { Cookie: erased } })).text();
+      expect(page).toContain('Your data was erased');
+      expect(page).toContain('once Emanet starts serving');
+      expect(page).not.toContain('action="/reregister"');
+      expect((await post('/reregister', erased, {})).status).toBe(403);
+
+      // 2earl staff testing with their own account: the button, and it works.
+      const staff = await signIn('erased-staff-1');
+      const staffPage = await (await request('/apply', { headers: { Cookie: staff } })).text();
+      expect(staffPage).toContain('action="/reregister"');
+      const again = await post('/reregister', staff, {});
+      expect(again.headers.get('Location')).toBe('/apply?done=reregistered');
+
+      // A new staff account starts an application in a preview too.
+      const fresh = await signIn('new-staff-1');
+      expect((await request('/apply', { headers: { Cookie: fresh } })).status).toBe(200);
+    } finally {
+      await coreHooks().testPreview(false);
+      forgetPreview();
+    }
+  });
 });
 
 describe('signed out', () => {
