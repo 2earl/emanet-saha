@@ -890,6 +890,8 @@ export function waiting(
   journey: AgentJourney | null = null,
   noticeText: string | null = null,
   errorText: string | null = null,
+  /** An erased agent: whether "Register again" can work now (false during a preview). */
+  registerOpen = true,
 ): string {
   if (profile.status === 'kyc_pending' && journey) {
     return layout(
@@ -914,9 +916,11 @@ export function waiting(
            <p class="panel" translate="no">${esc(L('The reason was sent to your email address. Payment for deliveries already confirmed is not affected. To object, reply to that email.', 'Gerekçe e-posta adresinize gönderildi. Onaylanmış teslimlerinizin ödemesi bundan etkilenmez. İtiraz etmek için o e-postayı yanıtlayın.'))}</p>`
         : profile.erased
           ? `<div translate="no"><h1>${esc(L('Your data was erased', 'Verileriniz silindi'))}</h1><p class="lede">${esc(L('This Emanet Saha account is closed and your personal data was removed from it. Records the law requires us to keep stay until their period ends.', 'Bu Emanet Saha hesabı kapatıldı ve kişisel verileriniz hesaptan kaldırıldı. Mevzuat gereği saklanması zorunlu kayıtlar süresi dolana kadar tutulur.'))}</p>${
-              profile.can_reregister
-                ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can start a fresh field agent application with your 2earl account. Your identity, phone, IBAN and documents will be checked again.', '2earl hesabınızla yeni bir saha görevlisi başvurusu başlatabilirsiniz. Kimliğiniz, telefonunuz, IBAN’ınız ve belgeleriniz yeniden incelenir.'))}</p><form method="post" action="/reregister"><button type="submit">${esc(L('Register again', 'Yeniden kaydol'))}</button></form></section>`
-                : ''
+              profile.can_reregister && !registerOpen
+                ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can register again with your 2earl account once Emanet starts serving. It is a preview for now and takes no applications. Write to iletisim@emanet.dev if you want to hear when it opens.', 'Emanet hizmet vermeye başladığında 2earl hesabınızla yeniden kaydolabilirsiniz. Şu an önizleme aşamasında ve başvuru almıyor. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.'))}</p></section>`
+                : profile.can_reregister
+                  ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can start a fresh field agent application with your 2earl account. Your identity, phone, IBAN and documents will be checked again.', '2earl hesabınızla yeni bir saha görevlisi başvurusu başlatabilirsiniz. Kimliğiniz, telefonunuz, IBAN’ınız ve belgeleriniz yeniden incelenir.'))}</p><form method="post" action="/reregister"><button type="submit">${esc(L('Register again', 'Yeniden kaydol'))}</button></form></section>`
+                  : ''
             }<p><a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p></div>`
           : `<h1>Your account is closed</h1><p class="lede">You can no longer work as an agent.</p>`;
   return layout(STATUS_TEXT[profile.status], nav, body);

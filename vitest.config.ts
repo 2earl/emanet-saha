@@ -27,6 +27,10 @@ async function signJwt(header, payload) {
   );
   return body + '.' + b64(sig);
 }
+// 2earl staff (login's StaffDirectory): any account whose ID names "staff" is an admin.
+export class StaffDirectory extends WorkerEntrypoint {
+  async roleOf(id) { return id.includes('staff') ? 'admin' : null; }
+}
 export default class extends WorkerEntrypoint {
   async fetch(request) {
     const url = new URL(request.url);
@@ -135,19 +139,20 @@ let preview = false;
 export class FieldApi extends WorkerEntrypoint {
   async status() { return ok({ preview, testing: false }); }
   async testPreview(on) { preview = on; }
-  async register(id) {
+  async takesApplications(options) { return ok(!preview || options?.asStaff === true); }
+  async register(id, options) {
     log('register', [id]);
     if (id.startsWith('deleted-')) return fail('account_deleted');
-    if (preview && !agentFor(id)) return fail('preview');
+    if (preview && !agentFor(id) && options?.asStaff !== true) return fail('preview');
     if (!agentFor(id)) s.agents.set(id, { status: 'applied', legal_name: null, city: null, phone: null, iban: null,
       iban_verified: false, tax_profile: 'individual', vkn: null, terms_version: null, current_terms: TERMS,
       submitted_at: null, strikes: 0, open_claims: 0, email: null, id_given: false, birth_year: null });
     return ok(null);
   }
-  async reregister(id) {
+  async reregister(id, options) {
     log('reregister', [id]);
     if (id.startsWith('deleted-')) return fail('account_deleted');
-    if (preview) return fail('preview');
+    if (preview && options?.asStaff !== true) return fail('preview');
     const a = agentFor(id);
     if (!a || !(a.erased ?? id.startsWith('erased-'))) return fail('not_erased');
     if (id.startsWith('erased-banned')) return fail('agent_banned');

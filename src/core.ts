@@ -306,8 +306,11 @@ export interface AgentDocument {
 export interface FieldApi {
   /** An unexpected error: a route pattern and an error's name, for staff's System page. */
   reportError(event: string, detail: string): Promise<void>;
-  register(agentId: string): Promise<Result<null>>;
-  reregister(agentId: string): Promise<Result<null>>;
+  /** `asStaff`: the person is 2earl staff (login), who may apply during a preview to test. */
+  register(agentId: string, options?: { asStaff?: boolean }): Promise<Result<null>>;
+  reregister(agentId: string, options?: { asStaff?: boolean }): Promise<Result<null>>;
+  /** Whether register/reregister would take this person now (core §23). */
+  takesApplications(options?: { asStaff?: boolean }): Promise<Result<boolean>>;
   /** Whether Emanet is still a preview (emanet-core docs/DESIGN.md §23). */
   status(): Promise<Result<{ preview: boolean; testing: boolean }>>;
   profile(agentId: string): Promise<Result<AgentProfile>>;
@@ -453,4 +456,21 @@ export interface AgentJourney {
   call_result: 'passed' | 'failed' | 'review' | null;
   requests_open: number;
   requests_answered: number;
+}
+
+/**
+ * Whether the signed-in person is 2earl staff (owner or admin) in login: they may apply during a
+ * preview to test the journey (emanet-core docs/DESIGN.md §23). False if login can't be asked.
+ */
+export async function isStaffTester(env: Env, userId: string): Promise<boolean> {
+  try {
+    const directory = (
+      env as unknown as { STAFF?: { roleOf?(id: string): Promise<string | null> } }
+    ).STAFF;
+    if (typeof directory?.roleOf !== 'function') return false;
+    const role = await directory.roleOf(userId);
+    return role === 'owner' || role === 'admin';
+  } catch {
+    return false;
+  }
 }
