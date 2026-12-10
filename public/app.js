@@ -414,6 +414,25 @@
       for (const submit of submits) submit.classList.toggle('is-waiting', !ready);
     };
     input.addEventListener('change', show);
+    field.addEventListener('dragenter', (event) => {
+      event.preventDefault();
+      field.classList.add('is-dragover');
+    });
+    field.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      field.classList.add('is-dragover');
+    });
+    field.addEventListener('dragleave', (event) => {
+      if (!field.contains(event.relatedTarget)) field.classList.remove('is-dragover');
+    });
+    field.addEventListener('drop', (event) => {
+      event.preventDefault();
+      field.classList.remove('is-dragover');
+      const dropped = event.dataTransfer?.files;
+      if (!dropped?.length) return;
+      input.files = dropped;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     form.addEventListener('submit', (event) => {
       if (event.defaultPrevented || !form.checkValidity()) return;
       // One tap, one upload: a slow network invites a second tap.
@@ -663,16 +682,49 @@
   const add = (item) => tx('readwrite', (s) => s.add(item));
   const remove = (id) => tx('readwrite', (s) => s.delete(id));
 
-  // A line at the top of the page while something waits.
+  // A line at the top of the page while something waits, plus a persistent rail status pill.
   const banner = document.createElement('p');
   banner.className = 'offline-queue';
   banner.setAttribute('role', 'status');
   banner.hidden = true;
   document.getElementById('main')?.prepend(banner);
-  const show = (text) => {
+  const pill = document.createElement('span');
+  pill.className = 'net-pill';
+  pill.setAttribute('role', 'status');
+  pill.hidden = true;
+  const railAccount = document.querySelector('.rail .account');
+  if (railAccount) railAccount.before(pill);
+  else document.querySelector('.rail .brand')?.after(pill);
+
+  let pendingCount = 0;
+  let justSynced = false;
+  let syncTimer = 0;
+  const refreshPill = () => {
+    const offline = !navigator.onLine;
+    pill.classList.remove('is-synced');
+    if (pendingCount > 0) {
+      pill.textContent = tr ? `Bekleyen: ${pendingCount}` : `Waiting: ${pendingCount}`;
+      pill.hidden = false;
+    } else if (offline) {
+      pill.textContent = tr ? 'Çevrimdışı' : 'Offline';
+      pill.hidden = false;
+    } else if (justSynced) {
+      pill.textContent = tr ? 'Gönderildi' : 'Synced';
+      pill.classList.add('is-synced');
+      pill.hidden = false;
+    } else {
+      pill.hidden = true;
+    }
+  };
+  const show = (text, count = 0) => {
+    pendingCount = count;
     banner.textContent = text;
     banner.hidden = !text;
+    refreshPill();
   };
+  window.addEventListener('offline', refreshPill);
+  window.addEventListener('online', refreshPill);
+  refreshPill();
 
   const entries = (form) =>
     Array.from(new FormData(form).entries()).filter(
@@ -715,8 +767,8 @@
     flushing = true;
     try {
       const waiting = await all();
-      if (!waiting?.length) return show('');
-      show(say.sending);
+      if (!waiting?.length) return show('', 0);
+      show(say.sending, waiting.length);
       let refused = false;
       for (const [index, item] of waiting.entries()) {
         const left = waiting.length - index;
@@ -725,19 +777,27 @@
           response = await post(item.action, item.fields);
         } catch {
           // Still no network: try again later.
-          return show(say.waiting(left));
+          return show(say.waiting(left), left);
         }
         // Signed out meanwhile: keep it; it goes after the next sign-in.
-        if (toSignIn(response)) return show(say.waiting(left));
+        if (toSignIn(response)) return show(say.waiting(left), left);
         // Server trouble: keep this one and the rest for the next try.
         if (transient(response)) {
           retry();
-          return show(say.waiting(left));
+          return show(say.waiting(left), left);
         }
         await remove(item.id);
         if (!accepted(response)) refused = true;
       }
-      show(refused ? say.refused : say.sent);
+      if (!refused) {
+        justSynced = true;
+        window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(() => {
+          justSynced = false;
+          refreshPill();
+        }, 4000);
+      }
+      show(refused ? say.refused : say.sent, 0);
     } catch {
       // Storage unavailable (private mode): nothing kept, nothing to send.
     } finally {
@@ -780,7 +840,7 @@
         for (const input of form.querySelectorAll('input[type=file]')) {
           input.dispatchEvent(new Event('change'));
         }
-        show(say.kept);
+        show(say.kept, (await all())?.length ?? 1);
         banner.scrollIntoView({ block: 'center' });
       } catch {
         // Can't keep it here either: the ordinary way, which at least shows the browser's error.
@@ -797,7 +857,7 @@
   void all()
     .then((waiting) => {
       if (waiting?.length) {
-        show(say.waiting(waiting.length));
+        show(say.waiting(waiting.length), waiting.length);
         void flush();
       }
     })
@@ -829,5 +889,170 @@
         }, 1800),
       );
     });
+  });
+})();
+
+// 2earl theme switcher: Auto (device) / Light (sunlight) / Dark, persisted in localStorage.
+(() => {
+  const KEY = 'emanet.theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const tr = document.documentElement.lang === 'tr';
+  const labels = {
+    auto: tr ? 'Tema: Otomatik' : 'Theme: Auto',
+    light: tr ? 'Tema: Açık' : 'Theme: Light',
+    dark: tr ? 'Tema: Koyu' : 'Theme: Dark',
+  };
+  const icons = {
+    auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7l5 5-5 5"/></svg>',
+    light:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  };
+  const read = () => {
+    try {
+      const saved = window.localStorage.getItem(KEY);
+      return saved && MODES.includes(saved) ? saved : 'auto';
+    } catch {
+      return 'auto';
+    }
+  };
+  const apply = (mode) => {
+    if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.dataset.theme = mode;
+    const isDark =
+      mode === 'dark' ||
+      (mode === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute('content', isDark ? '#141315' : '#f7f7f8');
+    }
+  };
+  let current = read();
+  apply(current);
+
+  const buttons = [];
+  const syncButtons = () => {
+    for (const btn of buttons) {
+      btn.setAttribute('aria-label', labels[current]);
+      btn.setAttribute('title', labels[current]);
+      btn.innerHTML = `${icons[current]}<span>${labels[current]}</span>`;
+    }
+  };
+  const makeButton = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-btn';
+    btn.addEventListener('click', () => {
+      current = MODES[(MODES.indexOf(current) + 1) % MODES.length];
+      try {
+        window.localStorage.setItem(KEY, current);
+      } catch {
+        // Private browsing: applies for this view only.
+      }
+      apply(current);
+      syncButtons();
+    });
+    buttons.push(btn);
+    return btn;
+  };
+  const railAccount = document.querySelector('.rail .account');
+  if (railAccount) railAccount.prepend(makeButton());
+  const appTools = document.querySelector('.saha .rail .app-tools');
+  if (appTools) appTools.prepend(makeButton());
+  syncButtons();
+})();
+
+// Emanet Saha: instant client-side plate/make/district filter on /hunts.
+(() => {
+  const form = document.querySelector('form[data-hunts]');
+  const list = document.querySelector('ul.cards');
+  const cards = list ? Array.from(list.querySelectorAll(':scope > li.card')) : [];
+  if (!form || !list || cards.length < 2) return;
+  const tr = document.documentElement.lang === 'tr';
+  const fold = (s) =>
+    s
+      .toLocaleLowerCase('tr-TR')
+      .replace(/ı/g, 'i')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const bar = document.createElement('div');
+  bar.className = 'hunts-filter';
+  const box = document.createElement('div');
+  box.className = 'hunts-filter-box';
+  box.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = tr ? 'Plaka, marka veya ilçe filtrele…' : 'Filter plate, make or district…';
+  input.setAttribute(
+    'aria-label',
+    tr ? 'Listedeki araçları filtrele' : 'Filter vehicles in this list',
+  );
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  box.append(input);
+  const count = document.createElement('span');
+  count.className = 'hint';
+  count.setAttribute('role', 'status');
+  bar.append(box, count);
+  list.before(bar);
+
+  const index = cards.map((card) => {
+    const text = fold(card.textContent || '');
+    return { card, text, compact: text.replace(/\s+/g, '') };
+  });
+  const filter = () => {
+    const q = fold(input.value);
+    const qc = q.replace(/\s+/g, '');
+    let shown = 0;
+    for (const item of index) {
+      const match = !q || item.text.includes(q) || item.compact.includes(qc);
+      item.card.hidden = !match;
+      if (match) shown++;
+    }
+    count.textContent = q
+      ? tr
+        ? `${shown} / ${cards.length} araç gösteriliyor`
+        : `${shown} of ${cards.length} vehicles shown`
+      : tr
+        ? `${cards.length} araç`
+        : `${cards.length} vehicles`;
+  };
+  input.addEventListener('input', filter);
+  filter();
+})();
+
+// Emanet Saha: live countdown update for open claim deadlines ([data-expires]).
+(() => {
+  const nodes = Array.from(document.querySelectorAll('[data-expires]'));
+  if (nodes.length === 0) return;
+  const tr = document.documentElement.lang === 'tr';
+  const format = (expires) => {
+    const minutes = Math.max(0, Math.floor((expires - Date.now() / 1000) / 60));
+    if (minutes === 0) return tr ? 'Süre doldu' : 'Time is up';
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const text =
+      h > 0 ? `${h} ${tr ? 'sa' : 'h'} ${m} ${tr ? 'dk' : 'min'}` : `${m} ${tr ? 'dk' : 'min'}`;
+    return tr ? `${text} kaldı` : `${text} left`;
+  };
+  const tick = () => {
+    const now = Date.now() / 1000;
+    for (const el of nodes) {
+      const exp = Number(el.dataset.expires);
+      if (!Number.isFinite(exp)) continue;
+      el.textContent = format(exp);
+      if (el.classList.contains('status')) {
+        const urgent = exp - now < 3 * 3600;
+        el.classList.toggle('expired', urgent);
+        el.classList.toggle('active', !urgent);
+      }
+    }
+  };
+  window.setInterval(tick, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') tick();
   });
 })();

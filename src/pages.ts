@@ -152,8 +152,9 @@ function layout(title: string, nav: Nav, body: string): string {
   // On a phone: Help and Account as icons in the app bar, the sections as tabs at the bottom.
   const appTools = nav.active
     ? `<div class="app-tools" translate="no">
+        ${nav.requests ? `<a class="icon-link" href="/requests" translate="no"${nav.current === 'requests' ? ' aria-current="page"' : ''} aria-label="${attr(L('Requests', 'Talepler'))}">${icon('info')}<span class="dot">${String(nav.requests)}</span></a>` : ''}
         <a class="icon-link" href="/support" translate="no"${nav.current === 'support' ? ' aria-current="page"' : ''} aria-label="${attr(L('Help', 'Yardım'))}">${icon('mail')}${nav.answers ? `<span class="dot">${String(nav.answers)}</span>` : ''}</a>
-        <a class="icon-link" href="/account" translate="no" aria-label="${attr(L('Account', 'Hesap'))}">${icon('user')}</a>
+        <a class="icon-link" href="/account" translate="no"${nav.current === 'account' ? ' aria-current="page"' : ''} aria-label="${attr(L('Account', 'Hesap'))}">${icon('user')}</a>
       </div>`
     : nav.signedIn
       ? `<form class="app-tools" method="post" action="/signout"><button class="link" type="submit">Sign out</button></form>`
@@ -1270,15 +1271,15 @@ export function claim(
            </li>`;
          }).join('')}</ol>
          ${mine?.under_review ? '<p class="notice">Staff are checking your evidence. You’ll see the result under My work.</p>' : ''}`
-      : `<h2>Found it?</h2>
-         <p><a class="button" href="/claims/${attr(c.id)}/found">I see the vehicle</a></p>`;
+      : `<div class="claim-dock"><h2>Found it?</h2>
+         <p><a class="button" href="/claims/${attr(c.id)}/found">I see the vehicle</a></p></div>`;
   return layout(
     'Vehicle',
     { ...nav, current: 'claims' },
     `${crumbs(['<a href="/claims">My work</a>', data(d.plate)])}
      ${notice(noticeText)}
      <section class="claim-head">
-       <div class="claim-head-top">${plate(d.plate, 'large')}<span class="status active" translate="no">${esc(timeLeft(c.expires_at, now))}</span></div>
+       <div class="claim-head-top">${plate(d.plate, 'large')}<span class="status active" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></div>
        <h1>${data([d.make, d.model].filter(Boolean).join(' '))}</h1>
        <p class="hint">${data([d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}${d.year !== null || d.colour ? ' · ' : ''}Yours until ${clock(c.expires_at)}</p>
        ${claimStages(c.state, mine?.under_review === true)}
@@ -1328,7 +1329,7 @@ export function call(nav: Nav, d: ClaimDetails): string {
   return layout(
     'Call the police',
     { ...nav, current: 'claims' },
-    `<p>${plate(d.plate, 'large')}</p>
+    `<div class="call-plate-row">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
      <h1>Call 112 now</h1>
      <p><a class="button call" href="tel:112">Call 112</a></p>
      <div class="panel script">
@@ -1379,7 +1380,7 @@ export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now
     return `<li class="card">
       <div class="card-head">${plate(c.plate)}<span class="status${open ? ' active' : ''}">${status}</span></div>
       <p>${data(`${c.make} ${c.model}`)}</p>
-      <p class="hint">${open ? `Until ${clock(c.expires_at)} · <span translate="no">${esc(timeLeft(c.expires_at, now))}</span>` : `Since ${clock(c.closed_at ?? c.claimed_at)}`}</p>
+      <p class="hint">${open ? `Until ${clock(c.expires_at)} · <span data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>` : `Since ${clock(c.closed_at ?? c.claimed_at)}`}</p>
       ${open && c.state === 'reporting' ? `<p class="hint" translate="no">${esc(L(`${String(requiredProgress(new Set(c.evidence)).done)} of ${String(requiredProgress(new Set(c.evidence)).total)} required documents uploaded`, `Gerekli ${String(requiredProgress(new Set(c.evidence)).total)} belgeden ${String(requiredProgress(new Set(c.evidence)).done)} tanesi yüklendi`))}</p>` : ''}
       ${!open && c.close_reason === 'rejected' && c.close_note ? `<p class="hint">Why it wasn’t accepted: ${data(c.close_note)}</p>` : ''}
       ${open ? `<p><a class="button" href="/claims/${attr(c.id)}">${c.state === 'reporting' ? 'Upload documents' : 'Continue'}</a></p>` : ''}
@@ -2131,7 +2132,7 @@ export function agentHome(
             (c) => `<li><a class="row-link" href="/claims/${attr(c.id)}">
               ${plate(c.plate)}
               <span class="row-text"><strong>${data([c.make, c.model].filter(Boolean).join(' '))}</strong><span translate="no">${esc(claimStep(c))}</span></span>
-              <span class="row-end"><span class="status ${c.expires_at - now < 3 * 3600 ? 'expired' : 'active'}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></span>
+              <span class="row-end"><span class="status ${c.expires_at - now < 3 * 3600 ? 'expired' : 'active'}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></span>
             </a></li>`,
           )
           .join('')}</ul>`
