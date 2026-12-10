@@ -4898,3 +4898,331 @@ h2.section-title {
     transition: none;
   }
 }
+
+/* ==================================================================================================
+ * 2earl Modern UX & Design Polish (2026-12)
+ * ================================================================================================ */
+
+:root {
+  --border: var(--rule);
+  --line: var(--rule);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #efeef1;
+  --fg: #1c1b1f;
+  --muted: #5c5a60;
+  --rule: #e2e1e5;
+  --border: #e2e1e5;
+  --line: #e2e1e5;
+  --field: #8f8c95;
+  --link: #b23a0c;
+  --focus: #b23a0c;
+  --action: #f15a24;
+  --action-hover: #f7931e;
+  --action-fg: #1c1b1f;
+  --good: #1a7048;
+  --wait: #8a5200;
+  --alert: #c8141b;
+  --info: #1f5fa8;
+  --good-tint: #e6f3ec;
+  --wait-tint: #fbf0dc;
+  --alert-tint: #fbe9e9;
+  --info-tint: #e7eff8;
+  --brand-tint: #fdeee7;
+  --on-status: #ffffff;
+  --shadow: 0 1px 2px rgb(28 27 31 / 5%);
+  --shadow-card: 0 1px 2px rgb(28 27 31 / 6%), 0 8px 24px -12px rgb(28 27 31 / 18%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141315;
+  --surface: #1c1b1f;
+  --surface-2: #232126;
+  --fg: #f2f1f3;
+  --muted: #a19fa6;
+  --rule: #2c2a2f;
+  --border: #2c2a2f;
+  --line: #2c2a2f;
+  --field: #6f6c75;
+  --link: #fbb03b;
+  --focus: #fbb03b;
+  --good: #5fcf9a;
+  --wait: #fbb03b;
+  --alert: #ff7a6b;
+  --info: #8ab8f0;
+  --good-tint: #1b2b25;
+  --wait-tint: #2f2718;
+  --alert-tint: #33201f;
+  --info-tint: #1d2733;
+  --brand-tint: #2e211c;
+  --on-status: #1c1b1f;
+  --shadow: none;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 28px -14px rgb(0 0 0 / 70%);
+}
+
+/* Single 4-facet brand stripe: avoid double stripe on mobile and orphan grid item on desktop. */
+body.shell::before {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .shell .rail::before {
+    height: 0.25rem;
+  }
+}
+
+/* Tactile plate & status dots */
+.plate {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 60%),
+    0 1px 2px rgb(0 0 0 / 18%);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.status::before {
+  content: '';
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Table wrapping & sticky headers */
+.table-wrap {
+  overscroll-behavior-x: contain;
+  border-radius: inherit;
+}
+
+@media (max-width: 47.99rem) {
+  .table-wrap > table:not(.cases) {
+    display: table;
+    width: 100%;
+  }
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Post-interaction form validation */
+:is(input, select, textarea):user-invalid {
+  border-color: var(--alert);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--alert) 18%, transparent);
+}
+
+/* Drag-and-drop feedback on file pickers */
+.picker {
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.picker.is-dragover {
+  padding: 0.85rem;
+  border: 2px dashed var(--action);
+  border-radius: var(--radius-lg);
+  background: var(--brand-tint);
+}
+
+/* Theme cycle button */
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-btn:hover {
+  background: var(--surface);
+  border-color: var(--field);
+}
+
+.theme-btn svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.saha .rail .app-tools .theme-btn {
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+
+.saha .rail .app-tools .theme-btn span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.saha .rail .app-tools .theme-btn:hover {
+  background: var(--surface-2);
+}
+
+/* Persistent network & outbox sync indicator */
+.net-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--wait);
+  border-radius: 999px;
+  background: var(--wait-tint);
+  color: var(--fg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.net-pill::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--wait);
+  flex: none;
+}
+
+.net-pill.is-synced {
+  border-color: var(--good);
+  background: var(--good-tint);
+}
+
+.net-pill.is-synced::before {
+  background: var(--good);
+}
+
+.net-pill[hidden] {
+  display: none;
+}
+
+/* Hunts instant filter */
+.hunts-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.hunts-filter .hunts-filter-box {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.hunts-filter input[type='search'] {
+  width: 100%;
+  padding-left: 2.25rem;
+}
+
+.hunts-filter svg {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Thumb-zone docked CTA on active vehicle claim */
+.claim-dock {
+  margin: 1.25rem 0;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--vermilion);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.claim-dock h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.05rem;
+}
+
+.claim-dock p {
+  margin: 0;
+}
+
+.claim-dock .button {
+  width: 100%;
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 63.99rem) {
+  body.saha.has-tabs .claim-dock {
+    position: sticky;
+    bottom: calc(4.35rem + env(safe-area-inset-bottom));
+    z-index: 15;
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+/* Call 112 roadside script clarity */
+.call-plate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.panel.script {
+  border-left: 4px solid var(--action);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+/* Modal scrolling & reduced-motion safety */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker {
+    transition: none;
+  }
+}
