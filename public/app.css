@@ -5226,3 +5226,410 @@ dialog::backdrop {
     transition: none;
   }
 }
+
+/* ==================================================================================================
+ * 2earl Precision UI 2026
+ * Mobile-first field operations PWA: daylight legibility, thumb ergonomics, frosted glass chrome.
+ * ================================================================================================ */
+
+:root,
+:root[data-theme='light'] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f1f4;
+  --fg: #111318;
+  --muted: #525866;
+  --rule: #dfe2e8;
+  --border: #dfe2e8;
+  --line: #dfe2e8;
+  --shadow-card: 0 1px 2px rgb(16 18 24 / 5%), 0 12px 28px -18px rgb(16 18 24 / 15%);
+  accent-color: var(--action);
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0d0e11;
+    --surface: #15171c;
+    --surface-2: #1d2026;
+    --fg: #f3f4f6;
+    --muted: #9aa0aa;
+    --rule: #282b33;
+    --border: #282b33;
+    --line: #282b33;
+    --brand-tint: #2b1d17;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 18px 40px -20px rgb(0 0 0 / 75%);
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0d0e11;
+  --surface: #15171c;
+  --surface-2: #1d2026;
+  --fg: #f3f4f6;
+  --muted: #9aa0aa;
+  --rule: #282b33;
+  --border: #282b33;
+  --line: #282b33;
+  --brand-tint: #2b1d17;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 18px 40px -20px rgb(0 0 0 / 75%);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 38%, transparent);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--muted) 56%, transparent);
+  }
+}
+
+/* Typography & tabular precision */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.stat-value,
+.num,
+td.num,
+th.num,
+time,
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cross-document view transitions */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* Frosted top app bar on mobile */
+@media (max-width: 63.99rem) {
+  .saha .rail {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    padding: calc(var(--band) + 0.35rem) 0.85rem 0.35rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--rule) 90%, transparent);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
+
+  .saha .rail .brand {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .saha .rail .brand svg {
+    width: 1.55rem;
+    height: 1.55rem;
+  }
+}
+
+.saha .rail .app-tools {
+  gap: 0.15rem;
+}
+
+.saha .icon-link {
+  border-radius: 0.65rem;
+  transition: background-color 0.14s ease;
+}
+
+.saha .icon-link[aria-current='page'] {
+  background: var(--brand-tint);
+  color: var(--link);
+}
+
+/* Modern field PWA frosted bottom tab bar */
+.saha .tabbar {
+  gap: 0.25rem;
+  padding: 0.35rem 0.45rem calc(0.4rem + env(safe-area-inset-bottom));
+  border-top: 1px solid color-mix(in srgb, var(--rule) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 -1px 0 rgb(0 0 0 / 4%);
+}
+
+.saha .tabbar a {
+  position: relative;
+  min-height: 3.25rem;
+  min-width: 3rem;
+  padding: 0.35rem 0.25rem;
+  border-radius: 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.1s ease;
+}
+
+.saha .tabbar a:active {
+  transform: scale(0.96);
+}
+
+.saha .tabbar a svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.saha .tabbar a[aria-current='page'] {
+  background: var(--brand-tint);
+  color: var(--link);
+}
+
+.saha .tabbar a[aria-current='page'] svg {
+  color: var(--action);
+}
+
+.saha .tabbar a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  width: 1.25rem;
+  height: 0.175rem;
+  border-radius: 999px;
+  background: var(--action);
+}
+
+body.saha.has-tabs {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 64rem) {
+  body.saha.has-tabs {
+    padding-bottom: 0;
+  }
+}
+
+/* Daylight-legible hairline cards, license plates & status pills */
+.card,
+section.card,
+li.card {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.plate {
+  border-radius: 6px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 65%),
+    0 1px 3px rgb(16 18 24 / 18%);
+}
+
+.plate.large {
+  font-size: 1.35rem;
+  letter-spacing: 0.055em;
+}
+
+.status {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+/* Tactile thumb-sized primary CTA buttons */
+.button,
+button[type='submit']:not(.link) {
+  min-height: 3rem;
+  border-radius: 10px;
+  font-weight: 600;
+  transition:
+    transform 0.1s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.button:active,
+button[type='submit']:not(.link):active {
+  transform: scale(0.985);
+}
+
+/* Floating frosted claim dock above bottom nav */
+.claim-dock {
+  border: 1px solid color-mix(in srgb, var(--action) 28%, var(--rule));
+  border-left: 4px solid var(--action);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 63.99rem) {
+  body.saha.has-tabs .claim-dock {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+}
+
+/* High-contrast roadside 112 script card */
+.panel.script {
+  border: 1px solid color-mix(in srgb, var(--action) 34%, var(--rule));
+  border-left: 4px solid var(--action);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--fg);
+  font-size: 1.075rem;
+  line-height: 1.6;
+}
+
+/* Pill hunts filter & live match-count badge */
+.hunts-filter input[type='search'] {
+  min-height: 2.85rem;
+  padding-right: 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(16 18 24 / 4%);
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.hunts-filter input[type='search']:focus-visible {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 18%, transparent);
+}
+
+.hunts-filter-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hunts-filter-count.is-filtered {
+  border-color: color-mix(in srgb, var(--action) 35%, var(--rule));
+  background: var(--brand-tint);
+  color: var(--fg);
+}
+
+.hunts-filter-count.is-empty {
+  border-color: color-mix(in srgb, var(--alert) 40%, var(--rule));
+  background: var(--alert-tint);
+  color: var(--alert);
+}
+
+/* Offline/sync pill & subtle pulse while syncing */
+.net-pill {
+  box-shadow: 0 1px 2px rgb(16 18 24 / 8%);
+}
+
+@keyframes net-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .net-pill.is-syncing::before {
+    animation: net-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+/* Keyboard-accessible table region focus */
+.table-wrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Floating live toast notifications */
+.ui-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  z-index: 60;
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 0.65rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 45%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0.5rem);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.ui-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (min-width: 64rem) {
+  .ui-toast {
+    left: auto;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    text-align: left;
+    transform: translateY(0.5rem);
+  }
+
+  .ui-toast.is-visible {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saha .icon-link,
+  .saha .tabbar a,
+  .button,
+  button[type='submit']:not(.link),
+  .hunts-filter input[type='search'],
+  .ui-toast {
+    transition: none;
+  }
+}

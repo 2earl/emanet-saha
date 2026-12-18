@@ -699,10 +699,15 @@
   let pendingCount = 0;
   let justSynced = false;
   let syncTimer = 0;
+  let syncing = false;
   const refreshPill = () => {
     const offline = !navigator.onLine;
     pill.classList.remove('is-synced');
-    if (pendingCount > 0) {
+    pill.classList.toggle('is-syncing', syncing);
+    if (syncing && pendingCount > 0) {
+      pill.textContent = tr ? `Gönderiliyor: ${pendingCount}` : `Syncing: ${pendingCount}`;
+      pill.hidden = false;
+    } else if (pendingCount > 0) {
       pill.textContent = tr ? `Bekleyen: ${pendingCount}` : `Waiting: ${pendingCount}`;
       pill.hidden = false;
     } else if (offline) {
@@ -714,6 +719,11 @@
       pill.hidden = false;
     } else {
       pill.hidden = true;
+    }
+  };
+  const announce = (text) => {
+    if (typeof window.CustomEvent === 'function') {
+      document.dispatchEvent(new window.CustomEvent('emanet:toast', { detail: text }));
     }
   };
   const show = (text, count = 0) => {
@@ -765,6 +775,7 @@
   const flush = async () => {
     if (flushing || !navigator.onLine) return;
     flushing = true;
+    syncing = true;
     try {
       const waiting = await all();
       if (!waiting?.length) return show('', 0);
@@ -797,11 +808,15 @@
           refreshPill();
         }, 4000);
       }
-      show(refused ? say.refused : say.sent, 0);
+      const message = refused ? say.refused : say.sent;
+      show(message, 0);
+      announce(message);
     } catch {
       // Storage unavailable (private mode): nothing kept, nothing to send.
     } finally {
       flushing = false;
+      syncing = false;
+      refreshPill();
     }
   };
 
@@ -841,6 +856,11 @@
           input.dispatchEvent(new Event('change'));
         }
         show(say.kept, (await all())?.length ?? 1);
+        announce(
+          tr
+            ? 'Çevrimdışı kuyruğa alındı; internet gelince gönderilecek.'
+            : 'Saved offline; will sync when online.',
+        );
         banner.scrollIntoView({ block: 'center' });
       } catch {
         // Can't keep it here either: the ordinary way, which at least shows the browser's error.
@@ -881,6 +901,13 @@
     void window.navigator.clipboard.writeText(text).then(() => {
       button.textContent = done;
       button.classList.add('copied');
+      if (typeof window.CustomEvent === 'function') {
+        document.dispatchEvent(
+          new window.CustomEvent('emanet:toast', {
+            detail: tr ? 'Panoya kopyalandı' : 'Copied to clipboard',
+          }),
+        );
+      }
       window.clearTimeout(Number(button.dataset.timer || 0));
       button.dataset.timer = String(
         window.setTimeout(() => {
@@ -923,7 +950,7 @@
       mode === 'dark' ||
       (mode === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-      meta.setAttribute('content', isDark ? '#141315' : '#f7f7f8');
+      meta.setAttribute('content', isDark ? '#0d0e11' : '#f6f7f9');
     }
   };
   let current = read();
@@ -950,6 +977,9 @@
       }
       apply(current);
       syncButtons();
+      if (typeof window.CustomEvent === 'function') {
+        document.dispatchEvent(new window.CustomEvent('emanet:toast', { detail: labels[current] }));
+      }
     });
     buttons.push(btn);
     return btn;
@@ -994,8 +1024,9 @@
   input.spellcheck = false;
   box.append(input);
   const count = document.createElement('span');
-  count.className = 'hint';
+  count.className = 'hunts-filter-count count';
   count.setAttribute('role', 'status');
+  count.setAttribute('aria-live', 'polite');
   bar.append(box, count);
   list.before(bar);
 
@@ -1012,16 +1043,62 @@
       item.card.hidden = !match;
       if (match) shown++;
     }
+    count.classList.toggle('is-filtered', Boolean(q));
+    count.classList.toggle('is-empty', Boolean(q) && shown === 0);
     count.textContent = q
       ? tr
-        ? `${shown} / ${cards.length} araç gösteriliyor`
-        : `${shown} of ${cards.length} vehicles shown`
+        ? `${shown} / ${cards.length} araç`
+        : `${shown} / ${cards.length} vehicles`
       : tr
         ? `${cards.length} araç`
         : `${cards.length} vehicles`;
   };
   input.addEventListener('input', filter);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      input.value = '';
+      filter();
+    }
+  });
   filter();
+})();
+
+// Lightweight floating toast helper (aria-live="polite") for theme, copy, and sync feedback.
+(() => {
+  let toast = null;
+  let timer = 0;
+  const ensure = () => {
+    if (toast) return toast;
+    toast = document.createElement('div');
+    toast.className = 'ui-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.setAttribute('aria-atomic', 'true');
+    document.body.append(toast);
+    return toast;
+  };
+  document.addEventListener('emanet:toast', (event) => {
+    const text = typeof event.detail === 'string' ? event.detail.trim() : '';
+    if (!text) return;
+    const el = ensure();
+    el.textContent = text;
+    el.classList.add('is-visible');
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      el.classList.remove('is-visible');
+    }, 2400);
+  });
+})();
+
+// Native light-dismiss for <dialog> elements (closedby="any" + Safari backdrop fallback).
+(() => {
+  for (const dialog of document.querySelectorAll('dialog')) {
+    if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog && dialog.open) dialog.close();
+    });
+  }
 })();
 
 // Emanet Saha: live countdown update for open claim deadlines ([data-expires]).

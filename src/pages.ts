@@ -180,7 +180,8 @@ function layout(title: string, nav: Nav, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141315" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)">
 <title>${esc(title)} · Emanet Saha</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -1478,7 +1479,7 @@ function yearTable(e: Earnings): string {
           ? `<p class="error" role="status">${esc(L(`In ${now.year} you have earned more on gider pusulası than the limit Emanet’s accountant set (${liraText(limit)}). Consider registering for tax: talk to a tax adviser. Your payments go on; from then on you would issue your own e-Fatura or e-SMM.`, `${now.year} yılında gider pusulasıyla kazancınız Emanet’in mali müşavirinin belirlediği sınırı (${liraText(limit)}) aştı. Vergi mükellefiyeti açmayı düşünün: bir mali müşavire danışın. Ödemeleriniz sürer; o andan itibaren kendi e-Faturanızı veya e-SMM’nizi düzenlersiniz.`))}</p>`
           : ''
       }
-      <div class="table-wrap"><table><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
+      <div class="table-wrap" tabindex="0" role="region"><table><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
         .map(
           (y) =>
             `<tr><td>${data(y.year)}</td><td class="num">${String(y.payouts)}</td><td class="num">${lira(y.gross_kurus)}</td><td class="num">${lira(y.kdv_kurus)}</td><td class="num">${lira(y.withholding_kurus)}</td><td class="num">${lira(y.net_kurus)}</td></tr>`,

@@ -103,7 +103,7 @@ export const facts = (rows: [string, string][]): string =>
  */
 export const wrapTables = (html: string): string =>
   html.replace(
-    /(<div class="table-wrap">\s*)?<table\b[^]*?<\/table>/g,
+    /(<div class="table-wrap"[^>]*>\s*)?<table\b[^]*?<\/table>/g,
     (match: string, wrapped?: string) =>
-      wrapped ? match : `<div class="table-wrap">${match}</div>`,
+      wrapped ? match : `<div class="table-wrap" tabindex="0" role="region">${match}</div>`,
   );
