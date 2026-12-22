@@ -74,6 +74,19 @@ export interface ProfileInput {
   address?: string | null;
 }
 
+/** A new IBAN or way of being paid an active agent asked for; null: that part stays. */
+export interface PayoutChange {
+  id: string;
+  iban: string | null;
+  tax_class: TaxClass | null;
+  vkn: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  /** Staff's reason, when they refused it. */
+  note: string | null;
+  created_at: number;
+  decided_at: number | null;
+}
+
 /** A city and district with vehicles open to the agent (core `huntAreas`). */
 export interface HuntArea {
   city: string;
@@ -314,7 +327,16 @@ export interface FieldApi {
   /** Whether Emanet is still a preview (emanet-core docs/DESIGN.md §23). */
   status(): Promise<Result<{ preview: boolean; testing: boolean }>>;
   profile(agentId: string): Promise<Result<AgentProfile>>;
+  /** Once active, an IBAN or tax detail that differs is refused here: approval_needed. */
   updateProfile(agentId: string, input: ProfileInput): Promise<Result<null>>;
+  /** The latest change of IBAN or tax details asked for; null when there was none. */
+  payoutChange(agentId: string): Promise<Result<PayoutChange | null>>;
+  /** Asks staff for another IBAN or way of being paid; replaces one still waiting. */
+  requestPayoutChange(
+    agentId: string,
+    input: Pick<ProfileInput, 'iban' | 'taxProfile' | 'taxRegime' | 'vkn'>,
+  ): Promise<Result<PayoutChange>>;
+  withdrawPayoutChange(agentId: string): Promise<Result<null>>;
   requestEmailCode(
     agentId: string,
     input: { email: string; locale: 'tr' | 'en' },

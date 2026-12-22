@@ -19,6 +19,24 @@ export const tr: Catalog = {
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
     Preview: 'Ön izleme',
+    Home: 'Ana sayfa',
+    Continue: 'Devam et',
+    'New message': 'Yeni mesaj',
+    'Payment statement': 'Ödeme özeti',
+    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz saha görevlisi alamıyor. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
+    'These are the details already in use. Change the IBAN or how you are paid.':
+      'Bunlar zaten kullandığınız bilgiler. IBAN’ı ya da ödeme şeklinizi değiştirin.',
+    'A new IBAN or way of being paid needs approval. Ask for it under Your payment details.':
+      'Yeni bir IBAN ya da ödeme şekli onay gerektirir. Ödeme bilgileriniz bölümünden isteyin.',
+    'This change was already decided or withdrawn.':
+      'Bu değişikliğe zaten karar verildi ya da geri çekildi.',
+    'Something else changed at the same moment. Try again.':
+      'Aynı anda başka bir değişiklik oldu. Yeniden deneyin.',
+    'Sent to Emanet Merkez for approval. Until then, payments go on under your present details.':
+      'Onay için Emanet Merkez’e gönderildi. Onaya kadar ödemeler mevcut bilgilerinizle sürer.',
+    'Withdrawn. Your payment details stay as they are.':
+      'Geri çekildi. Ödeme bilgileriniz olduğu gibi kalır.',
     'Emanet does not provide its service yet: the company that will run it is still being set up and the agreements are drafts. No applications are accepted and no work is paid.':
       'Emanet henüz hizmet vermiyor: işletecek şirketin kuruluşu sürüyor ve sözleşmeler taslak. Başvuru kabul edilmiyor, hiçbir iş için ödeme yapılmıyor.',
     'Not taking applications yet': 'Henüz başvuru alınmıyor',
@@ -79,7 +97,7 @@ export const tr: Catalog = {
     'Document uploaded.': 'Belge yüklendi.',
     Agreement: 'Sözleşme',
     '{0} · Emanet Saha': '{0} · Emanet Saha',
-    'Field agents': 'Saha ajanları',
+    'Field agents': 'Saha görevlileri',
     Sections: 'Bölümler',
     Vehicles: 'Araçlar',
     'My work': 'İşlerim',
@@ -101,9 +119,9 @@ export const tr: Catalog = {
     'Sign out': 'Çıkış yap',
     'Sign in with 2earl': '2earl ile giriş yap',
     Language: 'Dil',
-    'Rules for agents': 'Ajan kuralları',
+    'Rules for agents': 'Görevli kuralları',
     'Emanet finds vehicles and tells the police. Agents never touch, tow or follow anyone.':
-      'Emanet araçları bulur ve polise bildirir. Ajanlar hiçbir araca dokunmaz, çekmez, kimseyi takip etmez.',
+      'Emanet araçları bulur ve polise bildirir. Görevliler hiçbir araca dokunmaz, çekmez, kimseyi takip etmez.',
     'Back to the start': 'Başa dön',
     'Not allowed': 'İzin verilmiyor',
     'Not found': 'Bulunamadı',
@@ -141,7 +159,7 @@ export const tr: Catalog = {
     'False reports, reused photos or breaking these rules mean strikes, then the end of your account, and may be reported to the police.':
       'Asılsız bildirimler, tekrar kullanılan fotoğraflar veya bu kuralların çiğnenmesi ihtar, ardından hesabınızın kapatılması demektir ve polise bildirilebilir.',
     'Emanet is a private service of 2earl, not a public authority. Agents are independent and work under these rules and the agent agreement.':
-      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir. Ajanlar bağımsızdır ve bu kurallar ile ajan sözleşmesine göre çalışır.',
+      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir. Görevliler bağımsızdır ve bu kurallar ile görevli sözleşmesine göre çalışır.',
     'Your data': 'Verileriniz',
     'We keep your name, city, phone number, IBAN and tax details to check who you are and to pay you, and a record of what you do in the app to protect the people whose vehicles are listed. Photos you upload go to the creditors and the courts as evidence. You can download or delete your data from your 2earl account.':
       'Kimliğinizi doğrulamak ve size ödeme yapmak için adınızı, şehrinizi, telefon numaranızı, IBAN’ınızı ve vergi bilgilerinizi; araçları listelenen kişileri korumak için de uygulamada yaptıklarınızın kaydını tutarız. Yüklediğiniz fotoğraflar delil olarak alacaklılara ve mahkemelere gider. Verilerinizi 2earl hesabınızdan indirebilir veya silebilirsiniz.',
@@ -155,7 +173,7 @@ export const tr: Catalog = {
     'How you are paid': 'Ödeme şekliniz',
     'Tax number (VKN), if not an individual': 'Vergi kimlik numarası (VKN), bireysel değilseniz',
     Join: 'Katıl',
-    'Become an agent': 'Ajan olun',
+    'Become an agent': 'Görevli olun',
     'Three steps: tell us who you are, accept the rules, and we check your identity in a short video call.':
       'Üç adım: kim olduğunuzu söyleyin, kuralları kabul edin; kimliğinizi kısa bir görüntülü görüşmede doğrulayalım.',
     '1. About you': '1. Hakkınızda',
@@ -164,7 +182,7 @@ export const tr: Catalog = {
     Save: 'Kaydet',
     'Save your details first.': 'Önce bilgilerinizi kaydedin.',
     'I have read the rules for agents and accept them, and the agent agreement.':
-      'Ajan kurallarını okudum; onları ve ajan sözleşmesini kabul ediyorum.',
+      'Görevli kurallarını okudum; onları ve görevli sözleşmesini kabul ediyorum.',
     'Send my application': 'Başvurumu gönder',
     'Not sent yet': 'Henüz gönderilmedi',
     'Waiting for the identity check': 'Kimlik doğrulaması bekleniyor',
@@ -179,7 +197,7 @@ export const tr: Catalog = {
     'You can’t hold vehicles at the moment. 2earl will contact you.':
       'Şu anda araç üstlenemezsiniz. 2earl sizinle iletişime geçecek.',
     'Your account is closed': 'Hesabınız kapatıldı',
-    'You can no longer work as an agent.': 'Artık ajan olarak çalışamazsınız.',
+    'You can no longer work as an agent.': 'Artık görevli olarak çalışamazsınız.',
     'Vehicles to find': 'Aranacak araçlar',
     City: 'Şehir',
     Show: 'Göster',
@@ -310,7 +328,7 @@ export const tr: Catalog = {
     'Vehicles can’t be shown right now. Try again later.':
       'Araçlar şu anda gösterilemiyor. Daha sonra yeniden deneyin.',
     'This vehicle can’t be looked for any more.': 'Bu araç artık aranamaz.',
-    'Another agent took this vehicle a moment ago.': 'Başka bir ajan bu aracı az önce aldı.',
+    'Another agent took this vehicle a moment ago.': 'Başka bir görevli bu aracı az önce aldı.',
     'You gave this vehicle up recently. You can take it again later.':
       'Bu aracı kısa süre önce bıraktınız. Daha sonra yeniden alabilirsiniz.',
     'You already hold as many vehicles as you can. Finish or give one up first.':
@@ -359,7 +377,7 @@ export const tr: Catalog = {
     'Enter your T.C. kimlik no: 11 digits, as on your ID card.':
       'T.C. kimlik numaranızı girin: kimlik kartınızdaki 11 hane.',
     'Enter the year you were born. Agents are 18 or older.':
-      'Doğum yılınızı girin. Saha ajanları 18 yaşından büyük olmalıdır.',
+      'Doğum yılınızı girin. Saha görevlileri 18 yaşında ya da daha büyük olmalıdır.',
     'Four steps here, then a short video call with your ID card. One person, one account.':
       'Burada dört adım, ardından kimlik kartınızla kısa bir görüntülü görüşme. Bir kişi, bir hesap.',
     'On record. Leave empty unless it has to change.':
@@ -379,11 +397,11 @@ export const tr: Catalog = {
     'This ID number already has an Emanet Saha account. One person, one account.':
       'Bu kimlik numarasıyla açılmış bir Emanet Saha hesabı var. Bir kişi, bir hesap.',
     'This mobile number belongs to another agent’s account.':
-      'Bu cep telefonu numarası başka bir saha ajanının hesabına ait.',
+      'Bu cep telefonu numarası başka bir saha görevlisinin hesabına ait.',
     'The population registry doesn’t know this ID number with this name and birth year. Check all three: the name exactly as on your ID card.':
       'Nüfus kaydında bu kimlik numarası, bu ad ve doğum yılıyla eşleşmiyor. Üçünü de kontrol edin: ad, kimlik kartınızdaki ile birebir aynı olmalı.',
     'This email address belongs to another agent’s account.':
-      'Bu e-posta adresi başka bir saha ajanının hesabına ait.',
+      'Bu e-posta adresi başka bir saha görevlisinin hesabına ait.',
     'Use another address': 'Başka bir adres kullan',
     'We sent a six-digit code to <0/>.': '<0/> adresine altı haneli bir kod gönderdik.',
     'We sent a six-digit code. It is valid for 15 minutes.':

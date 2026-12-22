@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { collectMissing } from '../src/i18n';
+import { DONE, ERROR_TEXT } from '../src/app';
+import { collectMissing, translate } from '../src/i18n';
+import { STATE_TEXT } from '../src/pages';
 import { callback, coreHooks, post, request, signIn, upload } from './helpers';
 import { jpegWithExif } from './jpeg';
 
@@ -13,13 +15,18 @@ describe('Turkish', () => {
     await coreHooks().testReset();
   });
 
+  it('has every message and state word, whether or not a page here shows it', () => {
+    const texts = [...Object.values(ERROR_TEXT), ...Object.values(DONE), ...STATE_TEXT()];
+    expect(texts.filter((text) => translate(text, 'tr') === text)).toEqual([]);
+  });
+
   it('serves every page without an untranslated sentence', async () => {
     const missing = collectMissing();
-    const get = async (path: string, cookie = '') => {
+    const get = async (path: string, cookie = '', locale = 'tr') => {
       const response = await request(path, {
         headers: { ...tr, ...(cookie ? { Cookie: cookie } : {}) },
       });
-      expect(response.headers.get('Content-Language'), path).toBe('tr');
+      expect(response.headers.get('Content-Language'), path).toBe(locale);
       return response.text();
     };
     const send = async (path: string, cookie: string, form: Record<string, string> = {}) =>
@@ -81,6 +88,9 @@ describe('Turkish', () => {
     const id = (claim.headers.get('Location') ?? '').replace('/claims/', '');
     await send('/hunts/v-1/claim', agent);
     await get(`/claims/${id}`, agent);
+    // The lists while the vehicle is still looked for: other words than once it is reported.
+    await get('/claims', agent);
+    await get('/home', agent);
     await get(`/claims/${id}/found`, agent);
     await sendFile(`/claims/${id}/found`, agent, {}, 1);
     await coreHooks().testRefuseNextPhoto();
@@ -116,6 +126,34 @@ describe('Turkish', () => {
       tax_profile: 'individual',
     });
     await get('/account?done=saved', agent);
+    await send('/account/payment', agent, { iban: 'TR12', tax_class: 'non_taxpayer' });
+    await send('/account/payment', agent, {
+      iban: 'TR320010009999901234567890',
+      tax_class: 'non_taxpayer',
+    });
+    await get('/account?done=payout_requested', agent);
+    await coreHooks().testRefusePayoutChange('active-1', 'IBAN başkasının adına.');
+    await get('/account', agent);
+    // A page's title goes through a pattern, which would hide a missing one.
+    for (const path of [
+      '/home',
+      '/hunts',
+      '/claims',
+      '/earnings',
+      '/earnings/po-1',
+      '/support',
+      '/support/new',
+      '/account',
+      '/terms',
+      '/agreement',
+      '/privacy',
+    ]) {
+      const title = /<title>(.*) · Emanet Saha<\/title>/;
+      const turkish = title.exec(await get(path, agent))?.[1];
+      const english = title.exec(await get(`${path}?lang=en`, agent, 'en'))?.[1];
+      expect(turkish, path).toBeTruthy();
+      expect(turkish, path).not.toBe(english);
+    }
 
     // What staff asked for, and the agent's own data.
     const asked = await signIn('asked-1');
