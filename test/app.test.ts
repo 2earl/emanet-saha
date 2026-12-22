@@ -94,7 +94,7 @@ describe('public pages', () => {
   it('serves the start page, the rules, the manifest and the client metadata', async () => {
     const home = await request('/');
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain('Sign in with 2earl');
+    expect(await home.text()).toContain('href="/signin"><span>Sign in</span>');
     expect(home.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
     // A chosen photo's preview is drawn on a canvas: no blob: or data: images.
     expect(home.headers.get('Content-Security-Policy')).toContain("img-src 'self';");
@@ -713,10 +713,10 @@ describe('finding a vehicle', () => {
     const id = where.split('?')[0] ?? '';
     await coreHooks().testStaffReply(id.replace('/support/', ''), 'We are on it.');
     const banner = await (await request('/earnings', { headers: { Cookie: cookie } })).text();
-    expect(banner).toContain('2earl answered your message');
+    expect(banner).toContain('Emanet answered your message');
     const thread = await (await request(id, { headers: { Cookie: cookie } })).text();
     expect(thread).toContain('We are on it.');
-    expect(thread).toContain('2earl answered');
+    expect(thread).toContain('Emanet answered');
     // Once 2earl has answered: did it help? The mark can change.
     expect(thread).toContain('Did our answer help?');
     const rated = await post(`${id}/rate`, cookie, { helped: '0' });
@@ -914,7 +914,7 @@ describe('what staff asked for', () => {
     expect((await upload('/requests/r-bank/document', cookie, {}, { file: pdf })).status).toBe(422);
     expect((await upload('/requests/nope/document', cookie, {}, { file: pdf })).status).toBe(422);
     const page = await (await request('/requests', { headers: { Cookie: cookie } })).text();
-    expect(page).toContain('Sent, waiting for 2earl');
+    expect(page).toContain('Sent, waiting for Emanet');
     expect((await request('/requests')).status).toBe(302);
   });
 });
