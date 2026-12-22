@@ -840,7 +840,9 @@ describe('what staff asked for', () => {
       page.indexOf('/requests/r-residence/document'),
     );
     expect(bank).not.toContain('name="barcode"');
-    expect(page.slice(page.indexOf('/requests/r-residence/document'))).toContain('name="barcode"');
+    expect(page.slice(page.indexOf('/requests/r-residence/document'))).not.toContain(
+      'name="barcode"',
+    );
     expect(page).toContain('Earlier requests');
   });
 

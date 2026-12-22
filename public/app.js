@@ -1212,3 +1212,119 @@
     if (document.visibilityState === 'visible') tick();
   });
 })();
+
+// Emanet Saha: Turkish IBAN auto-formatting (4-character groups) + live ISO 13616 MOD-97 check.
+(() => {
+  const tr = document.documentElement.lang === 'tr';
+  const mod97 = (iban) => {
+    const rearranged = iban.slice(4) + iban.slice(0, 4);
+    let rem = 0;
+    for (const ch of rearranged) {
+      const code = ch.charCodeAt(0);
+      const digits = code >= 65 && code <= 90 ? String(code - 55) : ch;
+      for (const d of digits) {
+        rem = (rem * 10 + Number(d)) % 97;
+      }
+    }
+    return rem === 1;
+  };
+  const formatIban = (raw) => {
+    let clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean && /^\d/.test(clean)) clean = `TR${clean}`;
+    clean = clean.slice(0, 26);
+    return { clean, grouped: clean.replace(/(.{4})/g, '$1 ').trim() };
+  };
+
+  for (const input of document.querySelectorAll('[data-iban-input]')) {
+    const status = input.closest('.iban-field')?.querySelector('[data-iban-status]');
+    const update = (reformat) => {
+      const { clean, grouped } = formatIban(input.value);
+      if (reformat && input.value !== grouped) {
+        const pos = input.selectionStart ?? grouped.length;
+        const beforeClean = input.value
+          .slice(0, pos)
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '').length;
+        input.value = grouped;
+        const nextPos = beforeClean + Math.floor(Math.max(0, beforeClean - 1) / 4);
+        try {
+          input.setSelectionRange(nextPos, nextPos);
+        } catch {
+          // Ignore selection errors on unsupported input types.
+        }
+      }
+      if (!status) return;
+      status.classList.remove('is-ok', 'is-warn', 'is-err');
+      if (!clean) {
+        status.textContent = tr
+          ? 'TR ile başlayan, kendi adınıza 26 karakterlik IBAN. Boşluklar otomatik düzenlenir.'
+          : '26 characters starting with TR, in your own name. Spaces are formatted automatically.';
+        return;
+      }
+      if (!clean.startsWith('TR')) {
+        status.classList.add('is-err');
+        status.textContent = tr
+          ? 'Türkiye IBAN’ı “TR” ile başlamalıdır.'
+          : 'A Turkish IBAN must start with “TR”.';
+        return;
+      }
+      if (clean.length < 26) {
+        status.classList.add('is-warn');
+        status.textContent = tr
+          ? `${clean.length} / 26 karakter girildi.`
+          : `${clean.length} / 26 characters entered.`;
+        return;
+      }
+      if (!/^TR\d{24}$/.test(clean) || !mod97(clean)) {
+        status.classList.add('is-err');
+        status.textContent = tr
+          ? 'IBAN doğrulama hanesi hatalı — lütfen rakamları kontrol edin.'
+          : 'IBAN checksum is invalid — please check the digits.';
+        return;
+      }
+      status.classList.add('is-ok');
+      status.textContent = tr
+        ? 'Geçerli Türkiye IBAN’ı (26 karakter).'
+        : 'Valid Turkish IBAN (26 characters).';
+    };
+
+    input.addEventListener('input', () => update(true));
+    input.addEventListener('blur', () => update(true));
+    update(false);
+  }
+})();
+
+// Emanet Saha: show VKN only when the chosen tax class requires it (commercial, professional, company).
+(() => {
+  const tr = document.documentElement.lang === 'tr';
+  for (const fieldset of document.querySelectorAll('[data-tax-fieldset]')) {
+    const wrap = fieldset.querySelector('[data-vkn-wrap]');
+    const label = fieldset.querySelector('[data-vkn-label]');
+    const vknInput = wrap?.querySelector('input[name="vkn"]');
+    const radios = Array.from(fieldset.querySelectorAll('input[type="radio"][name="tax_class"]'));
+    if (!wrap || !vknInput || radios.length === 0) continue;
+
+    const sync = () => {
+      const checked = radios.find((r) => r.checked)?.value || 'non_taxpayer';
+      const needed =
+        checked === 'commercial' || checked === 'professional' || checked === 'company';
+      wrap.hidden = !needed;
+      vknInput.required = needed && !fieldset.disabled;
+      if (!needed) {
+        vknInput.value = '';
+      } else if (label) {
+        label.textContent =
+          checked === 'company'
+            ? tr
+              ? 'Şirket vergi kimlik numarası (VKN — 10 hane)'
+              : 'Company tax number (VKN, 10 digits)'
+            : tr
+              ? 'Vergi kimlik numarası (VKN) veya T.C. kimlik no (10–11 hane)'
+              : 'Tax number (VKN or T.C. kimlik no, 10–11 digits)';
+      }
+    };
+
+    for (const r of radios) r.addEventListener('change', sync);
+    sync();
+  }
+})();

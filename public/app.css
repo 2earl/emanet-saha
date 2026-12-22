@@ -5950,3 +5950,161 @@ button[type='submit']:not(.link):active {
 .location-box .hint {
   margin: 0;
 }
+
+/* ---- Formatted IBAN input & conditional VKN ---------------------------------------------------- */
+.iban-field {
+  display: grid;
+}
+
+.iban-input {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.iban-status {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.84rem;
+}
+
+.iban-status.is-ok {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.iban-status.is-warn {
+  color: var(--wait);
+  font-weight: 500;
+}
+
+.iban-status.is-err {
+  color: var(--alert);
+  font-weight: 600;
+}
+
+.tax-options {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.tax-option {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.tax-option:has(input:checked) {
+  border-color: var(--action);
+  background: var(--brand-tint);
+}
+
+.vkn-wrap {
+  margin-top: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface-2);
+}
+
+/* ---- Improved Kurallar (Rules) Cards ----------------------------------------------------------- */
+.rules-golden {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--action) 40%, var(--border));
+  border-left: 4px solid var(--action);
+  border-radius: 0.7rem;
+  background: var(--brand-tint);
+}
+
+.rules-golden strong {
+  display: block;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--link);
+  margin-bottom: 0.2rem;
+}
+
+.rules-golden p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+ol.rules-cards {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.rule-card {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.rule-card-alert {
+  border-left: 3px solid var(--alert);
+}
+
+.rule-card-good {
+  border-left: 3px solid var(--good);
+}
+
+.rule-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+
+.rule-card-alert .rule-num {
+  background: var(--alert-tint);
+  color: var(--alert);
+  border-color: transparent;
+}
+
+.rule-card-good .rule-num {
+  background: var(--good-tint);
+  color: var(--good);
+  border-color: transparent;
+}
+
+.rule-card-body {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.rule-card-title {
+  font-size: 0.94rem;
+  color: var(--fg);
+}
+
+.rule-card-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
+}

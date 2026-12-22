@@ -13,7 +13,7 @@ import type {
   ErasureView,
   InfoSubject,
 } from './core';
-import { BARCODED, DOCUMENT_KINDS, TAX_CLASSES } from './core';
+import { DOCUMENT_KINDS, TAX_CLASSES } from './core';
 import type {
   AgentProfile,
   ClaimDetails,
@@ -316,8 +316,63 @@ export const RULES: readonly string[] = [
   'False reports, reused photos or breaking these rules mean strikes, then the end of your account, and may be reported to the police.',
 ];
 
+const RULE_META: readonly { en: string; tr: string; tone?: 'alert' | 'good' }[] = [
+  { en: 'Vehicles only, never people', tr: 'Yalnızca araçlar, asla kişiler' },
+  {
+    en: 'Never touch or move the vehicle',
+    tr: 'Araca asla dokunmayın veya müdahale etmeyin',
+    tone: 'alert',
+  },
+  {
+    en: 'Call 112 when you find it',
+    tr: 'Aracı bulduğunuzda 112’yi arayın',
+    tone: 'good',
+  },
+  {
+    en: 'Never discuss debt or confront anyone',
+    tr: 'Borç konuşmayın, tartışmaya girmeyin',
+    tone: 'alert',
+  },
+  {
+    en: 'In-app vehicle photos only',
+    tr: 'Yalnızca uygulama içi araç fotoğrafları',
+  },
+  {
+    en: 'Keep addresses strictly confidential',
+    tr: 'Adresleri kesinlikle gizli tutun',
+  },
+  {
+    en: 'Payments come only from Emanet',
+    tr: 'Ödeme yalnızca Emanet’ten gelir',
+    tone: 'good',
+  },
+  {
+    en: 'Zero tolerance for false reports',
+    tr: 'Yanıltıcı bildirimlere sıfır tolerans',
+    tone: 'alert',
+  },
+];
+
 function rulesList(): string {
-  return `<ol class="rules">${RULES.map((rule) => `<li>${esc(rule)}</li>`).join('')}</ol>`;
+  const banner = `<div class="rules-golden" translate="no">
+    <strong>${esc(L('The golden rule', 'Altın kural'))}</strong>
+    <p>${esc(L('Never touch the vehicle. Never discuss the debt. Photograph it in the app and call 112.', 'Araca dokunmayın. Borç konuşmayın. Uygulamada fotoğraflayın ve 112’yi arayın.'))}</p>
+  </div>`;
+  const items = RULES.map((rule, idx) => {
+    const meta = RULE_META[idx];
+    const toneClass = meta?.tone ? ` rule-card-${meta.tone}` : '';
+    const titleHtml = meta
+      ? `<strong class="rule-card-title" translate="no">${esc(L(meta.en, meta.tr))}</strong>`
+      : '';
+    return `<li class="rule-card${toneClass}">
+      <span class="rule-num" aria-hidden="true">${String(idx + 1)}</span>
+      <div class="rule-card-body">
+        ${titleHtml}
+        <p class="rule-card-text">${esc(rule)}</p>
+      </div>
+    </li>`;
+  }).join('');
+  return `${banner}<ol class="rules rules-cards">${items}</ol>`;
 }
 
 export function terms(nav: Nav): string {
@@ -339,36 +394,36 @@ const TAX_CLASS_TEXT: Record<TaxClass, () => [title: string, what: string]> = {
   non_taxpayer: () => [
     L('Not registered for tax', 'Vergi mükellefi değilim'),
     L(
-      'Emanet issues an expense voucher (gider pusulası) and withholds income tax; you sign the voucher.',
-      'Emanet gider pusulası düzenler ve gelir vergisi stopajı keser; pusulayı siz imzalarsınız.',
+      'Emanet Merkez prepares your gider pusulası, saves it and emails it to you when paid; income tax is withheld. No VKN needed.',
+      'Emanet Merkez gider pusulanızı hazırlar, kaydeder ve ödeme zamanı e-postanıza gönderir; gelir vergisi stopajı kesilir. VKN gerekmez.',
     ),
   ],
   esnaf_exempt: () => [
     L('Small tradesperson with an esnaf muafiyeti belgesi', 'Esnaf muafiyeti belgem var'),
     L(
-      'A gider pusulası, with the lower withholding for the exempt.',
-      'Gider pusulası düzenlenir; muaf esnaf için daha düşük oranda stopaj kesilir.',
+      'Emanet Merkez prepares your gider pusulası, saves it and emails it to you with the lower exempt withholding rate. No VKN needed.',
+      'Emanet Merkez gider pusulanızı hazırlar, kaydeder ve muaf esnaf stopaj oranıyla e-postanıza gönderir. VKN gerekmez.',
     ),
   ],
   commercial: () => [
     L('Registered business (ticari kazanç)', 'Şahıs işletmem var (ticari kazanç)'),
     L(
-      'You issue an e-invoice (e-Fatura or e-Arşiv) with VAT added; no withholding.',
-      'Siz KDV ekleyerek e-Fatura veya e-Arşiv fatura düzenlersiniz; stopaj kesilmez.',
+      'You issue an e-Fatura or e-Arşiv invoice with VAT added; it is saved in Emanet Merkez. No withholding.',
+      'KDV ekleyerek e-Fatura veya e-Arşiv fatura düzenlersiniz; belgeniz Emanet Merkez’e kaydedilir, stopaj kesilmez.',
     ),
   ],
   professional: () => [
     L('Self-employed professional (serbest meslek)', 'Serbest meslek erbabıyım'),
     L(
-      'You issue an e-SMM with VAT added; Emanet withholds the income tax shown on it.',
-      'Siz KDV ekleyerek e-SMM düzenlersiniz; üzerinde görünen stopajı Emanet keser.',
+      'You issue an e-SMM with VAT added; it is saved in Emanet Merkez and Emanet withholds the income tax shown on it.',
+      'KDV ekleyerek e-SMM düzenlersiniz; belgeniz Emanet Merkez’e kaydedilir, üzerinde görünen stopajı Emanet keser.',
     ),
   ],
   company: () => [
     L('Company', 'Şirket'),
     L(
-      'Your company issues an e-Fatura with VAT added.',
-      'Şirketiniz KDV ekleyerek e-Fatura düzenler.',
+      'Your company issues an e-Fatura with VAT added; it is saved in Emanet Merkez.',
+      'Şirketiniz KDV ekleyerek e-Fatura düzenler; belgeniz Emanet Merkez’e kaydedilir.',
     ),
   ],
 };
@@ -387,8 +442,18 @@ function cityField(city: string, locked: boolean): string {
   return `<label>City you work in <select name="city" required autocomplete="address-level1" translate="no" data-combo><option value="">${esc(L('Choose a province', 'İl seçin'))}</option>${options}</select></label>`;
 }
 
+function formatIbanDisplay(raw: string): string {
+  const clean = raw.replace(/\s+/g, '').toUpperCase();
+  if (!clean) return '';
+  return clean.replace(/(.{4})/g, '$1 ').trim();
+}
+
 function profileFields(values: Record<string, string>, locked: boolean): string {
   const lockedAttr = locked ? ' readonly' : '';
+  const selectedTax = (values.tax_class ?? 'non_taxpayer') as TaxClass;
+  const needsVkn =
+    selectedTax === 'commercial' || selectedTax === 'professional' || selectedTax === 'company';
+  const formattedIban = formatIbanDisplay(values.iban ?? '');
   return `<label>Full name, as on your ID card <input name="legal_name" required maxlength="120" autocomplete="name" value="${attr(values.legal_name ?? '')}"${lockedAttr}></label>
     ${
       locked
@@ -403,16 +468,37 @@ function profileFields(values: Record<string, string>, locked: boolean): string 
       <span class="hint" translate="no">${esc(L('As on your population register extract. Tax law wants it on the document for a payment to you.', 'Nüfus kayıt örneğinizdeki gibi. Vergi mevzuatı, size yapılan ödemenin belgesinde yer almasını ister.'))}</span></label>
     ${cityField(values.city ?? '', locked)}
     <label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(values.phone ?? '')}"></label>
-    <label>IBAN in your own name <input name="iban" required maxlength="40" autocomplete="off" spellcheck="false" value="${attr(values.iban ?? '')}"></label>
-    <fieldset${locked ? ' disabled' : ''}><legend>How you are paid</legend>
+    <div class="iban-field">
+      <label>IBAN in your own name <input name="iban" class="iban-input" required maxlength="34" autocomplete="off" spellcheck="false" translate="no" placeholder="TR00 0000 0000 0000 0000 0000 00" data-iban-input value="${attr(formattedIban)}">
+        <span class="iban-status hint" data-iban-status translate="no">${esc(L('26 characters starting with TR, in your own name. Spaces are formatted automatically.', 'TR ile başlayan, kendi adınıza 26 karakterlik IBAN. Boşluklar otomatik düzenlenir.'))}</span>
+      </label>
+    </div>
+    <fieldset data-tax-fieldset${locked ? ' disabled' : ''}><legend>How you are paid</legend>
       <p class="hint" translate="no">${esc(L('The amount shown for a vehicle is before VAT. Choose what you are for tax: it decides the document for each payment and what is withheld.', 'Araç için gösterilen tutar KDV hariçtir. Vergi durumunuzu seçin: her ödemenin belgesini ve kesintisini bu belirler.'))}</p>
+      <div class="tax-options">
       ${TAX_CLASSES.map((t) => {
         const [title, what] = TAX_CLASS_TEXT[t]();
-        return `<label class="check" translate="no"><input type="radio" name="tax_class" value="${t}"${(values.tax_class ?? 'non_taxpayer') === t ? ' checked' : ''}> <span><strong>${esc(title)}</strong><br><span class="hint">${esc(what)}</span></span></label>`;
+        return `<label class="check tax-option" translate="no"><input type="radio" name="tax_class" value="${t}"${selectedTax === t ? ' checked' : ''}> <span><strong>${esc(title)}</strong><br><span class="hint">${esc(what)}</span></span></label>`;
       }).join('')}
-      <label>Tax number (VKN), if not an individual <input name="vkn" inputmode="numeric" maxlength="11" value="${attr(values.vkn ?? '')}"></label>
+      </div>
+      <div class="vkn-wrap" data-vkn-wrap${needsVkn ? '' : ' hidden'}>
+        <label translate="no"><span data-vkn-label>${esc(
+          selectedTax === 'company'
+            ? L(
+                'Company tax number (VKN, 10 digits)',
+                'Şirket vergi kimlik numarası (VKN — 10 hane)',
+              )
+            : L(
+                'Tax number (VKN or T.C. kimlik no, 10–11 digits)',
+                'Vergi kimlik numarası (VKN) veya T.C. kimlik no (10–11 hane)',
+              ),
+        )}</span>
+          <input name="vkn" inputmode="numeric" maxlength="11" pattern="[0-9]{10,11}" autocomplete="off"${needsVkn && !locked ? ' required' : ''} value="${attr(needsVkn ? (values.vkn ?? '') : '')}">
+          <span class="hint">${esc(L('Required for invoicing (e-Fatura, e-Arşiv or e-SMM). Not asked for gider pusulası.', 'Fatura / e-SMM düzenlemek için gereklidir. Gider pusulası seçeneklerinde istenmez.'))}</span>
+        </label>
+      </div>
     </fieldset>
-    ${locked ? `<input type="hidden" name="tax_class" value="${attr(values.tax_class ?? 'non_taxpayer')}"><input type="hidden" name="vkn" value="${attr(values.vkn ?? '')}">` : ''}`;
+    ${locked ? `<input type="hidden" name="tax_class" value="${attr(selectedTax)}"><input type="hidden" name="vkn" value="${attr(needsVkn ? (values.vkn ?? '') : '')}">` : ''}`;
 }
 
 export const profileValues = (p: AgentProfile): Record<string, string> => ({
@@ -480,8 +566,6 @@ function documentsStep(documents: AgentDocument[], ready: boolean): string {
         : `<form method="post" action="/apply/documents#documents" enctype="multipart/form-data" class="stack">
              <input type="hidden" name="kind" value="${kind}">
              ${documentInput(`pick-${kind}`, `<span translate="no">${esc(L('The document (PDF from e-Devlet)', 'Belge (e-Devlet’ten alınan PDF)'))}</span>`)}
-             <label>${esc(L('Barcode number on the document', 'Belgedeki barkod numarası'))} <input name="barcode" required maxlength="40" autocomplete="off" spellcheck="false" value="${attr(have?.barcode ?? '')}">
-               <span class="hint">${esc(L('Printed beside the barcode, at the bottom of the page. We use it to verify the document at e-Devlet.', 'Sayfanın altında, barkodun yanında yazar. Belgeyi e-Devlet’te doğrulamak için kullanırız.'))}</span></label>
              <div><button type="submit" data-picker-submit translate="no">${esc(have ? L('Replace', 'Değiştir') : L('Upload', 'Yükle'))}</button></div>
            </form>`;
     return `<div class="doc-upload">
@@ -1541,11 +1625,14 @@ function documentAsk(
   p: Earnings['payouts'][number],
   billTo: BillTo | null,
   error: string | null,
+  taxClass?: TaxClass | null,
 ): string {
   const kind =
     p.document_kind === 'e_smm'
       ? L('an e-SMM', 'e-SMM')
-      : L('an e-Fatura or e-Arşiv invoice', 'e-Fatura veya e-Arşiv fatura');
+      : taxClass === 'company'
+        ? L('an e-Fatura', 'e-Fatura')
+        : L('an e-Fatura or e-Arşiv invoice', 'e-Fatura veya e-Arşiv fatura');
   if (p.document_no) {
     return `<div class="panel"><p translate="no">${icon('check')} ${esc(L('Your document is recorded:', 'Belgeniz kayıtlı:'))} <strong>${data(p.document_no)}</strong></p></div>`;
   }
@@ -1594,14 +1681,14 @@ export function statement(
        ${row(L('Fee before VAT', 'KDV hariç bedel'), lira(p.gross_kurus))}
        ${(p.kdv_kurus ?? 0) > 0 ? row(L('VAT', 'KDV'), lira(p.kdv_kurus ?? 0)) : ''}
        ${row(L('Withholding tax', 'Stopaj'), `${lira(p.withholding_kurus)}${p.withholding_basis ? ` <span class="hint" translate="no">${esc(p.withholding_basis)}</span>` : ''}`)}
-       ${p.document_kind ? row(L('Document', 'Belge'), p.document_kind === 'gider_pusulasi' ? `${esc(L('Gider pusulası, issued by Emanet', 'Gider pusulası, Emanet düzenler'))}${p.document_no ? ` · ${data(p.document_no)}` : ''}` : `${esc(p.document_kind === 'e_smm' ? 'e-SMM' : 'e-Fatura')} · ${p.document_no ? data(p.document_no) : `<strong>${esc(L('not entered yet', 'henüz girilmedi'))}</strong>`}`) : ''}
+       ${p.document_kind ? row(L('Document', 'Belge'), p.document_kind === 'gider_pusulasi' ? `${esc(L('Gider pusulası, issued by Emanet', 'Gider pusulası, Emanet düzenler'))}${p.document_no ? ` · ${data(p.document_no)}` : ''}` : `${esc(p.document_kind === 'e_smm' ? 'e-SMM' : profile.tax_class === 'company' ? 'e-Fatura' : L('e-Fatura / e-Arşiv', 'e-Fatura / e-Arşiv'))} · ${p.document_no ? data(p.document_no) : `<strong>${esc(L('not entered yet', 'henüz girilmedi'))}</strong>`}`) : ''}
        ${row(L('Net to you', 'Size net'), `<strong>${lira(p.net_kurus)}</strong>`)}
        ${row(L('Status', 'Durum'), PAYOUT_TEXT[p.status] ?? data(p.status))}
        ${row(L('Created', 'Oluşturuldu'), data(day(p.created_at)))}
        ${row(L('Last change', 'Son değişiklik'), data(day(p.updated_at)))}
        ${row(L('Reference', 'Referans'), `${data(p.id)} <button type="button" class="secondary copy-btn noprint" data-copy="${attr(p.id)}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>`)}
      </dl></div>
-     ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error) : ''}
+     ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error, profile.tax_class) : ''}
      ${p.document_kind === 'gider_pusulasi' && p.document_no ? `<p class="noprint" translate="no"><a class="button secondary" href="/earnings/${attr(p.id)}/gider-pusulasi">${esc(L('Your copy of the gider pusulası', 'Gider pusulası nüshanız'))}</a></p>` : ''}
      <p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>
      <p class="hint noprint" translate="no">${esc(L('To keep a copy, use your browser’s Print and choose Save as PDF.', 'Kopyasını saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.'))}</p>
@@ -1987,16 +2074,9 @@ export function requestsPage(
   };
   const documentForm = (r: AgentRequest) => {
     const [en, tr] = DOCUMENT_HOW[r.subject as DocumentKind];
-    const barcoded = BARCODED.includes(r.subject);
     return `<p class="hint">${esc(L(en, tr))}</p>
       <form method="post" action="/requests/${attr(r.id)}/document" enctype="multipart/form-data" class="stack">
         ${documentInput(`pick-${r.id}`, `<span translate="no">${esc(L('The document (PDF or photo, at most 10 MB)', 'Belge (PDF ya da fotoğraf, en çok 10 MB)'))}</span>`)}
-        ${
-          barcoded
-            ? `<label>${esc(L('Barcode number on the document', 'Belgedeki barkod numarası'))} <input name="barcode" required maxlength="40" autocomplete="off" spellcheck="false">
-                 <span class="hint">${esc(L('Printed beside the barcode, at the bottom of the page.', 'Sayfanın altında, barkodun yanında yazar.'))}</span></label>`
-            : ''
-        }
         <div><button type="submit" data-picker-submit translate="no">${esc(L('Upload', 'Yükle'))}</button></div>
       </form>`;
   };
