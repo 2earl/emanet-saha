@@ -61,7 +61,7 @@ import { isPreview, withPreviewNote } from './preview';
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** What an agent reads for each core error code. */
-const ERROR_TEXT: Record<string, string> = {
+export const ERROR_TEXT: Record<string, string> = {
   invalid_tax_regime: 'Choose how you are paid.',
   invalid_document_number:
     'That isn’t an e-document number: three characters, the year and nine digits, like ABC2026000000001.',
@@ -78,6 +78,11 @@ const ERROR_TEXT: Record<string, string> = {
   invalid_iban: 'That IBAN isn’t valid. It starts with TR and has 26 characters.',
   invalid_tax_profile: 'Choose how you are paid.',
   invalid_vkn: 'Enter your tax number (VKN): 10 digits, or 11 for a person.',
+  nothing_changed: 'These are the details already in use. Change the IBAN or how you are paid.',
+  approval_needed:
+    'A new IBAN or way of being paid needs approval. Ask for it under Your payment details.',
+  payout_change_not_pending: 'This change was already decided or withdrawn.',
+  conflict_retry: 'Something else changed at the same moment. Try again.',
   profile_locked: 'Your name, city and tax details were checked. Contact 2earl to change them.',
   profile_incomplete: 'Fill in and save your details first.',
   consents_missing:
@@ -145,8 +150,11 @@ const ERROR_TEXT: Record<string, string> = {
 };
 const errorText = (error: string) => ERROR_TEXT[error] ?? 'That didn’t work. Try again.';
 
-const DONE: Record<string, string> = {
+export const DONE: Record<string, string> = {
   saved: 'Saved.',
+  payout_requested:
+    'Sent to Emanet Merkez for approval. Until then, payments go on under your present details.',
+  payout_withdrawn: 'Withdrawn. Your payment details stay as they are.',
   code_sent: 'We sent a six-digit code. It is valid for 15 minutes.',
   email_confirmed: 'Email address confirmed.',
   submitted: 'Sent. We verify your documents, then propose a time for the video call.',
@@ -755,26 +763,76 @@ export function createApp(now: () => number) {
     );
   });
 
-  app.get('/account', (c) =>
-    c.html(pages.account(nav(c), agent(c), pages.profileValues(agent(c)), null, done(c))),
-  );
+  /** The latest change of IBAN or tax details; undefined while core doesn't offer them yet. */
+  const payoutChange = async (c: AppContext) => {
+    if (agent(c).status !== 'active') return null;
+    try {
+      const found = await core(c.env).payoutChange(uid(c));
+      return found.ok ? found.value : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const accountPage = async (
+    c: AppContext,
+    problem: pages.AccountProblem | null,
+    status: 200 | 422 = 200,
+  ) => c.html(pages.account(nav(c), agent(c), await payoutChange(c), problem, done(c)), status);
+
+  app.get('/account', (c) => accountPage(c, null));
 
   app.post('/account', async (c) => {
     const v = await formValues(c);
-    const result = await core(c.env).updateProfile(uid(c), profileInput(v));
-    if (!result.ok)
-      return c.html(
-        pages.account(
-          nav(c),
-          agent(c),
-          v,
-          errorText(result.error),
-          null,
-          pages.fieldOf(result.error),
-        ),
+    // Once active, this form holds only the phone and the address; the rest is what was checked.
+    const input =
+      agent(c).status === 'active'
+        ? { ...pages.profileValues(agent(c)), phone: v.phone ?? '', address: v.address ?? '' }
+        : v;
+    const result = await core(c.env).updateProfile(uid(c), profileInput(input));
+    if (!result.ok) {
+      const field = pages.fieldOf(result.error);
+      return accountPage(
+        c,
+        { text: errorText(result.error), field, form: 'contact', values: v },
         422,
       );
+    }
     return c.redirect('/account?done=saved', 303);
+  });
+
+  /** A new IBAN or way of being paid: staff in Emanet Merkez approve it before it counts. */
+  app.post('/account/payment', async (c) => {
+    const v = await formValues(c);
+    const input = profileInput(v);
+    const result = await core(c.env).requestPayoutChange(uid(c), {
+      iban: input.iban,
+      taxProfile: input.taxProfile,
+      ...('taxRegime' in input ? { taxRegime: input.taxRegime } : {}),
+      vkn: input.vkn,
+    });
+    if (!result.ok) {
+      const field = pages.fieldOf(result.error);
+      return accountPage(
+        c,
+        { text: errorText(result.error), field, form: 'payment', values: v },
+        422,
+      );
+    }
+    return c.redirect('/account?done=payout_requested#payment', 303);
+  });
+
+  app.post('/account/payment/withdraw', async (c) => {
+    const result = await core(c.env).withdrawPayoutChange(uid(c));
+    if (!result.ok) {
+      const text = errorText(result.error);
+      return accountPage(
+        c,
+        { text, field: null, form: 'payment', values: pages.profileValues(agent(c)) },
+        422,
+      );
+    }
+    return c.redirect('/account?done=payout_withdrawn#payment', 303);
   });
 
   // ---- What staff asked for ---------------------------------------------------------------------

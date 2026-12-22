@@ -22,6 +22,7 @@ import type {
   Hunt,
   HuntArea,
   MyClaim,
+  PayoutChange,
   PayoutDocumentView,
   TaxClass,
   TicketThread,
@@ -29,7 +30,7 @@ import type {
 } from './core';
 import { fileSize, MAX_FILE_BYTES, MAX_FILES } from './attachments';
 import { MAX_DOCUMENT_BYTES, MAX_PHOTO_BYTES } from './evidence';
-import { currentLocale, languageSwitcher } from './i18n';
+import { currentLocale, languageSwitcher, translate } from './i18n';
 import { dateText, dateTimeText, isoTurkey } from './dates';
 import { icon, scene, type IconName } from './icons';
 
@@ -94,6 +95,12 @@ export function plate(value: string | null, size: '' | 'large' = ''): string {
   const text = m ? `${m[1] ?? ''} ${m[2] ?? ''} ${m[3] ?? ''}` : value;
   return `<span class="plate${size ? ` ${size}` : ''}" translate="no"><span>${esc(text)}</span></span>`;
 }
+
+/** Copies a plate in one tap: a small icon button beside it. */
+const copyPlate = (value: string | null) =>
+  value
+    ? `<button type="button" class="copy-icon" data-copy="${attr(plateText(value))}" aria-label="${attr(L(`Copy plate ${plateText(value)}`, `${plateText(value)} plakasını kopyala`))}" translate="no">${icon('copy')}${icon('check')}</button>`
+    : '';
 
 /** Turkish lira in the page's language: ₺10,000.00 in English, ₺10.000,00 in Turkish. */
 /** An amount as plain text, for sentences that are escaped as a whole. */
@@ -174,7 +181,7 @@ function layout(title: string, nav: Nav, body: string): string {
     ? `<p class="where" translate="no">${nav.current === 'home' ? '' : `<a href="/home">${name('home')}</a> / `}<strong>${name(nav.current)}</strong></p>`
     : '';
   const topbar = nav.active
-    ? `<div class="topbar">${where}<div class="tools">${nav.current === 'hunts' ? '' : `<a class="button" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a>`}</div></div>`
+    ? `<div class="topbar">${where}<div class="tools">${nav.current === 'hunts' ? '' : `<a class="button secondary" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a>`}</div></div>`
     : '';
   return `<!doctype html>
 <html lang="en">
@@ -202,19 +209,19 @@ ${topbar}
 <main id="main">
 ${
   nav.requests && !nav.quiet
-    ? `<a class="ask-banner" href="/requests" translate="no">${icon('info')}<span><strong>${esc(L(nav.requests === 1 ? 'We need one thing from you' : `We need ${String(nav.requests)} things from you`, nav.requests === 1 ? 'Sizden bir şey bekliyoruz' : `Sizden ${String(nav.requests)} şey bekliyoruz`))}</strong> ${esc(L('See what and answer', 'Ne olduğunu görün ve yanıtlayın'))}</span></a>`
+    ? `<a class="ask-banner" href="/requests" translate="no">${icon('info')}<span><strong>${esc(L(nav.requests === 1 ? 'We need one thing from you' : `We need ${String(nav.requests)} things from you`, nav.requests === 1 ? 'Sizden bir şey bekliyoruz' : `Sizden ${String(nav.requests)} şey bekliyoruz`))}</strong> ${esc(L('See what and answer', 'Ne olduğunu görün ve yanıtlayın'))}</span>${icon('arrow')}</a>`
     : ''
 }
 ${
   nav.answers && nav.current !== 'support'
-    ? `<a class="ask-banner" href="/support" translate="no">${icon('mail')}<span><strong>${esc(L(nav.answers === 1 ? '2earl answered your message' : `2earl answered ${String(nav.answers)} of your messages`, nav.answers === 1 ? '2earl mesajınızı yanıtladı' : `2earl ${String(nav.answers)} mesajınızı yanıtladı`))}</strong> ${esc(L('Read the answer', 'Yanıtı okuyun'))}</span></a>`
+    ? `<a class="ask-banner" href="/support" translate="no">${icon('mail')}<span><strong>${esc(L(nav.answers === 1 ? '2earl answered your message' : `2earl answered ${String(nav.answers)} of your messages`, nav.answers === 1 ? '2earl mesajınızı yanıtladı' : `2earl ${String(nav.answers)} mesajınızı yanıtladı`))}</strong> ${esc(L('Read the answer', 'Yanıtı okuyun'))}</span>${icon('arrow')}</a>`
     : ''
 }
 ${body}
 </main>
 <footer>
   <span>Emanet finds vehicles and tells the police. Agents never touch, tow or follow anyone.</span>
-  <span><a href="/terms">Rules for agents</a> · <a href="/agreement" translate="no">${esc(L('Agreement', 'Sözleşme'))}</a> · ${nav.signedIn ? `<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a> · <a href="/privacy" translate="no">${esc(L('My data', 'Verilerim'))}</a> · ` : ''}<a href="https://emanet.dev/gizlilik">Privacy notice</a> · <a href="https://emanet.dev/kullanim-sartlari">Terms of use</a> · <a href="mailto:iletisim@emanet.dev">Contact</a></span>
+  <span><a href="/terms">Rules for agents</a> · <a href="/agreement" translate="no">${esc(L('Agreement', 'Sözleşme'))}</a> · ${nav.signedIn ? `<a href="/support" translate="no">${esc(L('Help', 'Yardım'))}</a> · <a href="/privacy" translate="no">${esc(L('My data', 'Verilerim'))}</a> · ` : ''}<a href="https://emanet.dev/gizlilik">Privacy notice</a> · <a href="https://emanet.dev/kullanim-sartlari">Terms of use</a> · <a href="mailto:iletisim@emanet.dev">Contact</a></span>
   ${languageSwitcher()}
 </footer>
 </div>
@@ -432,10 +439,7 @@ const TAX_CLASS_TEXT: Record<TaxClass, () => [title: string, what: string]> = {
  * The province the agent works in, chosen from the 81 (its vehicle list starts there). A value
  * not in the list (written before the list) stays offered so the form never loses it.
  */
-function cityField(city: string, locked: boolean): string {
-  if (locked) {
-    return `<label>City you work in <input name="city" required maxlength="40" value="${attr(city)}" readonly></label>`;
-  }
+function cityField(city: string): string {
   const options = [...(city && !PROVINCES.includes(city) ? [city] : []), ...PROVINCES]
     .map((name) => `<option${name === city ? ' selected' : ''}>${esc(name)}</option>`)
     .join('');
@@ -448,32 +452,19 @@ function formatIbanDisplay(raw: string): string {
   return clean.replace(/(.{4})/g, '$1 ').trim();
 }
 
-function profileFields(values: Record<string, string>, locked: boolean): string {
-  const lockedAttr = locked ? ' readonly' : '';
+/** The IBAN, grouped in fours and checked as it is typed (app.js). */
+const ibanField = (values: Record<string, string>) => `<div class="iban-field">
+      <label>IBAN in your own name <input name="iban" class="iban-input" required maxlength="34" autocomplete="off" spellcheck="false" translate="no" placeholder="TR00 0000 0000 0000 0000 0000 00" data-iban-input value="${attr(formatIbanDisplay(values.iban ?? ''))}">
+        <span class="iban-status hint" data-iban-status translate="no">${esc(L('26 characters starting with TR, in your own name. Spaces are formatted automatically.', 'TR ile başlayan, kendi adınıza 26 karakterlik IBAN. Boşluklar otomatik düzenlenir.'))}</span>
+      </label>
+    </div>`;
+
+/** How the agent is paid: what they are for tax, and their tax number where one is needed. */
+function taxFields(values: Record<string, string>): string {
   const selectedTax = (values.tax_class ?? 'non_taxpayer') as TaxClass;
   const needsVkn =
     selectedTax === 'commercial' || selectedTax === 'professional' || selectedTax === 'company';
-  const formattedIban = formatIbanDisplay(values.iban ?? '');
-  return `<label>Full name, as on your ID card <input name="legal_name" required maxlength="120" autocomplete="name" value="${attr(values.legal_name ?? '')}"${lockedAttr}></label>
-    ${
-      locked
-        ? ''
-        : `<div class="grid2">
-             <label>T.C. kimlik no <input name="tckn" inputmode="numeric" pattern="[0-9 ]{11,13}" maxlength="13" autocomplete="off" value="${attr(values.tckn ?? '')}"${values.id_given === '1' ? '' : ' required'}>
-               <span class="hint" translate="no">${esc(values.id_given === '1' ? L('On record. Leave empty unless it has to change.', 'Kayıtlı. Değişmesi gerekmiyorsa boş bırakın.') : L('Checked against the population registry. Kept encrypted, only for the tax document of a payment to you, and as a fingerprint that stops a second account.', 'Nüfus kayıtlarıyla karşılaştırılır. Şifreli olarak ve yalnızca size yapılan ödemenin vergi belgesi için saklanır; ayrıca ikinci bir hesabı önleyen bir özet tutulur.'))}</span></label>
-             <label>Year of birth <input name="birth_year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="bday-year" required value="${attr(values.birth_year ?? '')}"></label>
-           </div>`
-    }
-    <label><span translate="no">${esc(L('Home address', 'İkamet adresi'))}</span> <input name="address" required minlength="10" maxlength="300" autocomplete="street-address" value="${attr(values.address ?? '')}">
-      <span class="hint" translate="no">${esc(L('As on your population register extract. Tax law wants it on the document for a payment to you.', 'Nüfus kayıt örneğinizdeki gibi. Vergi mevzuatı, size yapılan ödemenin belgesinde yer almasını ister.'))}</span></label>
-    ${cityField(values.city ?? '', locked)}
-    <label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(values.phone ?? '')}"></label>
-    <div class="iban-field">
-      <label>IBAN in your own name <input name="iban" class="iban-input" required maxlength="34" autocomplete="off" spellcheck="false" translate="no" placeholder="TR00 0000 0000 0000 0000 0000 00" data-iban-input value="${attr(formattedIban)}">
-        <span class="iban-status hint" data-iban-status translate="no">${esc(L('26 characters starting with TR, in your own name. Spaces are formatted automatically.', 'TR ile başlayan, kendi adınıza 26 karakterlik IBAN. Boşluklar otomatik düzenlenir.'))}</span>
-      </label>
-    </div>
-    <fieldset data-tax-fieldset${locked ? ' disabled' : ''}><legend>How you are paid</legend>
+  return `<fieldset data-tax-fieldset><legend>How you are paid</legend>
       <p class="hint" translate="no">${esc(L('The amount shown for a vehicle is before VAT. Choose what you are for tax: it decides the document for each payment and what is withheld.', 'Araç için gösterilen tutar KDV hariçtir. Vergi durumunuzu seçin: her ödemenin belgesini ve kesintisini bu belirler.'))}</p>
       <div class="tax-options">
       ${TAX_CLASSES.map((t) => {
@@ -493,12 +484,27 @@ function profileFields(values: Record<string, string>, locked: boolean): string 
                 'Vergi kimlik numarası (VKN) veya T.C. kimlik no (10–11 hane)',
               ),
         )}</span>
-          <input name="vkn" inputmode="numeric" maxlength="11" pattern="[0-9]{10,11}" autocomplete="off"${needsVkn && !locked ? ' required' : ''} value="${attr(needsVkn ? (values.vkn ?? '') : '')}">
+          <input name="vkn" inputmode="numeric" maxlength="11" pattern="[0-9]{10,11}" autocomplete="off"${needsVkn ? ' required' : ''} value="${attr(needsVkn ? (values.vkn ?? '') : '')}">
           <span class="hint">${esc(L('Required for invoicing (e-Fatura, e-Arşiv or e-SMM). Not asked for gider pusulası.', 'Fatura / e-SMM düzenlemek için gereklidir. Gider pusulası seçeneklerinde istenmez.'))}</span>
         </label>
       </div>
-    </fieldset>
-    ${locked ? `<input type="hidden" name="tax_class" value="${attr(selectedTax)}"><input type="hidden" name="vkn" value="${attr(needsVkn ? (values.vkn ?? '') : '')}">` : ''}`;
+    </fieldset>`;
+}
+
+/** Every detail of an application: checked by staff before the account opens. */
+function profileFields(values: Record<string, string>): string {
+  return `<label>Full name, as on your ID card <input name="legal_name" required maxlength="120" autocomplete="name" value="${attr(values.legal_name ?? '')}"></label>
+    <div class="grid2">
+             <label>T.C. kimlik no <input name="tckn" inputmode="numeric" pattern="[0-9 ]{11,13}" maxlength="13" autocomplete="off" value="${attr(values.tckn ?? '')}"${values.id_given === '1' ? '' : ' required'}>
+               <span class="hint" translate="no">${esc(values.id_given === '1' ? L('On record. Leave empty unless it has to change.', 'Kayıtlı. Değişmesi gerekmiyorsa boş bırakın.') : L('Checked against the population registry. Kept encrypted, only for the tax document of a payment to you, and as a fingerprint that stops a second account.', 'Nüfus kayıtlarıyla karşılaştırılır. Şifreli olarak ve yalnızca size yapılan ödemenin vergi belgesi için saklanır; ayrıca ikinci bir hesabı önleyen bir özet tutulur.'))}</span></label>
+             <label>Year of birth <input name="birth_year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="bday-year" required value="${attr(values.birth_year ?? '')}"></label>
+           </div>
+    <label><span translate="no">${esc(L('Home address', 'İkamet adresi'))}</span> <input name="address" required minlength="10" maxlength="300" autocomplete="street-address" value="${attr(values.address ?? '')}">
+      <span class="hint" translate="no">${esc(L('As on your population register extract. Tax law wants it on the document for a payment to you.', 'Nüfus kayıt örneğinizdeki gibi. Vergi mevzuatı, size yapılan ödemenin belgesinde yer almasını ister.'))}</span></label>
+    ${cityField(values.city ?? '')}
+    <label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(values.phone ?? '')}"></label>
+    ${ibanField(values)}
+    ${taxFields(values)}`;
 }
 
 export const profileValues = (p: AgentProfile): Record<string, string> => ({
@@ -755,7 +761,7 @@ export function apply(
        'About you',
        hasDetails,
        `<form method="post" action="/apply/profile#about" class="stack">
-          ${profileFields(values, false)}
+          ${profileFields(values)}
           <div><button type="submit"${hasDetails ? ' class="secondary"' : ''}>Save</button></div>
         </form>`,
      )}
@@ -1092,12 +1098,12 @@ function placePicker(place: HuntPlace, fallbackCity: string): string {
             .join('')}
         </ul>`
       : '';
-  return `<form method="get" action="/hunts" class="inline" translate="no" data-hunts>
-       <label><span>${esc(L('City', 'Şehir'))}</span> <select name="city" data-submit data-combo>${missing}${options}</select></label>
+  return `<div class="place-bar"><form method="get" action="/hunts" translate="no" data-hunts>
+       <label><span class="visually-hidden">${esc(L('City', 'Şehir'))}</span> <select name="city" data-submit data-combo>${missing}${options}</select></label>
        <button class="secondary" type="submit">${esc(L('Show', 'Göster'))}</button>
        ${nearMe()}
      </form>
-     ${chips}`;
+     ${chips}</div>`;
 }
 
 /** Nothing where the agent is looking: say so, and where vehicles are waiting instead. */
@@ -1155,24 +1161,23 @@ export function hunts(
   const cards =
     list.length === 0
       ? emptyHunts(place)
-      : `<ul class="cards">${list
+      : `<ul class="cards hunts-list">${list
           .map((h) => {
-            const specs = [h.make, h.model, h.year === null ? '' : String(h.year), h.colour ?? '']
+            const name = [h.make, h.model].filter(Boolean).join(' ');
+            const look = [h.year === null ? '' : String(h.year), h.colour ?? '']
               .filter(Boolean)
               .join(' · ');
-            const areas = h.areas
-              .map(
-                (a) =>
-                  `<li class="hunt-area-chip">${icon('pin')}${data(`${a.district}, ${a.city}`)}</li>`,
-              )
-              .join('');
+            const areas = h.areas.map((a) => `${a.district}, ${a.city}`).join(' · ');
             return `<li class="card hunt-card" data-earn="${String(h.earn_kurus)}">
-              <div class="card-head">
-                <div class="plate-group">${plate(h.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(h.plate))}" aria-label="${attr(L(`Copy plate ${plateText(h.plate)}`, `${plateText(h.plate)} plakasını kopyala`))}" translate="no">${esc(L('Copy', 'Kopyala'))}</button></div>
-                <strong class="earn earn-pill">${lira(h.earn_kurus)}</strong>
+              <div class="plate-group">${plate(h.plate, 'large')}${copyPlate(h.plate)}</div>
+              <div class="hunt-mid">
+                <div class="hunt-what">
+                  ${name ? `<p class="hunt-meta">${data(name)}</p>` : ''}
+                  ${look ? `<p class="hint">${data(look)}</p>` : ''}
+                  <p class="hunt-where" translate="no">${icon('pin')}<span class="visually-hidden">${esc(L('Areas:', 'Bölgeler:'))}</span> <span>${esc(areas)}</span></p>
+                </div>
+                <p class="hunt-earn"><span class="hint" translate="no">${esc(L('You earn', 'Kazancınız'))}</span><strong class="earn">${lira(h.earn_kurus)}</strong></p>
               </div>
-              ${specs ? `<p class="hunt-meta">${data(specs)}</p>` : ''}
-              <ul class="hunt-areas" translate="no" aria-label="${attr(L('Areas', 'Bölgeler'))}">${areas}</ul>
               <form method="post" action="/hunts/${attr(h.vehicle_id)}/claim">
                 <button type="submit">Look for this vehicle</button>
               </form>
@@ -1183,7 +1188,7 @@ export function hunts(
     'Vehicles',
     { ...nav, current: 'hunts' },
     `${notice(noticeText)}${pageHead({ title: 'Vehicles to find', lede: 'Choose one and it is yours for a limited time. You earn the amount shown when it reaches a custodian car park.' })}
-     ${profile.open_claims > 0 ? `<p class="panel" translate="no">${esc(L(profile.open_claims === 1 ? 'You are looking for one vehicle.' : `You are looking for ${String(profile.open_claims)} vehicles.`, profile.open_claims === 1 ? 'Bir aracı arıyorsunuz.' : `${String(profile.open_claims)} aracı arıyorsunuz.`))} <a href="/claims">${esc(L('Go to My work', 'İşlerime git'))}</a></p>` : ''}
+     ${profile.open_claims > 0 ? `<p class="holding" translate="no">${icon('reviews')}<span>${esc(L(profile.open_claims === 1 ? 'You are looking for one vehicle.' : `You are looking for ${String(profile.open_claims)} vehicles.`, profile.open_claims === 1 ? 'Bir aracı arıyorsunuz.' : `${String(profile.open_claims)} aracı arıyorsunuz.`))} <a href="/claims">${esc(L('Go to My work', 'İşlerime git'))}</a></span></p>` : ''}
      ${error(errorText)}
      ${placePicker(place, profile.city ?? '')}
      ${guide}
@@ -1480,31 +1485,72 @@ const PAYOUT_TEXT: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
-export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now: number): string {
-  const row = (c: MyClaim) => {
-    const status =
-      c.closed_at === null
-        ? c.under_review
-          ? 'Staff are checking the evidence'
-          : c.state === 'reporting'
-            ? 'Police called'
-            : 'Looking'
-        : c.close_reason === 'delivered' && c.payout_status
-          ? (PAYOUT_TEXT[c.payout_status] ?? data(c.payout_status))
-          : (CLOSE_TEXT[c.close_reason ?? ''] ?? '—');
-    const open = c.closed_at === null;
-    const urgent = open && c.expires_at - now < 3 * 3600;
-    const progress = open && c.state === 'reporting' ? requiredProgress(new Set(c.evidence)) : null;
-    return `<li class="card">
-      <div class="card-head">
-        <div class="plate-group">${plate(c.plate)}${open && c.plate ? `<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(c.plate))}" aria-label="${attr(L(`Copy plate ${plateText(c.plate)}`, `${plateText(c.plate)} plakasını kopyala`))}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>` : ''}</div>
-        <span class="status${open ? (urgent ? ' expired' : ' active') : ''}">${status}</span>
+/** How much of the time on a vehicle is gone, with what is left in words. */
+function timeBar(c: MyClaim, now: number): string {
+  const total = Math.max(1, c.expires_at - c.claimed_at);
+  const left = Math.max(0, Math.min(total, c.expires_at - now));
+  const urgent = c.expires_at - now < URGENT_SECONDS;
+  return `<div class="time-bar${urgent ? ' is-urgent' : ''}">
+      <p>${icon('clock')}<strong class="countdown-text${urgent ? ' is-urgent' : ''}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</strong><span class="hint">Until ${clock(c.expires_at)}</span></p>
+      <progress max="${String(total)}" value="${String(left)}" aria-label="${attr(L('Time left', 'Kalan süre'))}" translate="no"></progress>
+    </div>`;
+}
+
+/** Under three hours, a deadline is said in red. */
+const URGENT_SECONDS = 3 * 3600;
+
+/** What an open vehicle waits for, in a word. */
+const openStatus = (c: MyClaim) =>
+  c.under_review
+    ? 'Staff are checking the evidence'
+    : c.state === 'reporting'
+      ? 'Police called'
+      : 'Looking';
+
+/** An open vehicle: its plate, its time, what is still missing, and the one next step. */
+function openWork(c: MyClaim, now: number, main: boolean): string {
+  const progress = c.state === 'reporting' ? requiredProgress(new Set(c.evidence)) : null;
+  return `<li class="card work-card">
+      <div class="work-top">
+        <div class="plate-group">${plate(c.plate, 'large')}${copyPlate(c.plate)}</div>
+        <span class="status${c.state === 'reporting' ? ' active' : ' info'}">${openStatus(c)}</span>
       </div>
-      <p>${data(`${c.make} ${c.model}`)}</p>
-      <p class="hint">${open ? `Until ${clock(c.expires_at)} · <span class="countdown-text${urgent ? ' is-urgent' : ''}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>` : `Since ${clock(c.closed_at ?? c.claimed_at)}`}</p>
+      <p class="hunt-meta">${data(`${c.make} ${c.model}`)}</p>
+      ${timeBar(c, now)}
       ${progress ? `<div class="evidence-summary" translate="no"><p class="hint">${esc(L(`${String(progress.done)} of ${String(progress.total)} required documents uploaded`, `Gerekli ${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</p><progress class="evidence-progress" max="${String(progress.total)}" value="${String(progress.done)}">${String(progress.done)} / ${String(progress.total)}</progress></div>` : ''}
-      ${!open && c.close_reason === 'rejected' && c.close_note ? `<p class="hint">Why it wasn’t accepted: ${data(c.close_note)}</p>` : ''}
-      ${open ? `<p><a class="button" href="/claims/${attr(c.id)}">${c.state === 'reporting' ? 'Upload documents' : 'Continue'}</a></p>` : ''}
+      <a class="button${main ? '' : ' secondary'}" href="/claims/${attr(c.id)}"><span>${c.state === 'reporting' ? 'Upload documents' : 'Continue'}</span>${icon('arrow')}</a>
+    </li>`;
+}
+
+/** Words the pages pick by a state from core, for the test that each has its translation. */
+export const STATE_TEXT = () => [
+  ...Object.values(STATUS_TEXT),
+  ...Object.values(CLOSE_TEXT),
+  ...Object.values(PAYOUT_TEXT),
+  ...Object.values(PLACE_KIND),
+  ...STEPS.flatMap((step) => [step.label, step.hint]),
+];
+
+export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now: number): string {
+  const open = list.filter((c) => c.closed_at === null).sort((a, b) => a.expires_at - b.expires_at);
+  const before = list.filter((c) => c.closed_at !== null);
+  const past = (c: MyClaim) => {
+    const paid = c.close_reason === 'delivered' && c.payout_status;
+    const status = paid
+      ? (PAYOUT_TEXT[c.payout_status ?? ''] ?? data(c.payout_status ?? ''))
+      : (CLOSE_TEXT[c.close_reason ?? ''] ?? '—');
+    const tone = paid
+      ? (c.payout_status ?? '')
+      : c.close_reason === 'delivered'
+        ? 'active'
+        : c.close_reason === 'rejected'
+          ? 'rejected'
+          : '';
+    return `<li class="past-row">
+      ${plate(c.plate)}
+      <div class="row-text"><strong>${data(`${c.make} ${c.model}`)}</strong><span>${clock(c.closed_at ?? c.claimed_at)}</span></div>
+      <span class="status ${attr(tone)}">${status}</span>
+      ${c.close_reason === 'rejected' && c.close_note ? `<p class="past-note">Why it wasn’t accepted: ${data(c.close_note)}</p>` : ''}
     </li>`;
   };
   return layout(
@@ -1512,13 +1558,19 @@ export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now
     { ...nav, current: 'claims' },
     `${notice(noticeText)}${pageHead({ title: 'My work', lede: 'The vehicles you are looking for now, and what happened to the ones before.' })}
      ${
-       list.length === 0
-         ? `<div class="panel empty">${scene('plate')}<p>Nothing yet. <a href="/hunts">Find a vehicle</a>.</p></div>`
-         : (() => {
-             const openList = list.filter((c) => c.closed_at === null);
-             const before = list.filter((c) => c.closed_at !== null);
-             return `${openList.length ? `<h2 class="section-title" translate="no">${esc(L('Now', 'Şimdi'))} <span class="count">${String(openList.length)}</span></h2><ul class="cards">${openList.map(row).join('')}</ul>` : ''}${before.length ? `<h2 class="section-title" translate="no">${esc(L('Earlier', 'Önceki'))} <span class="count">${String(before.length)}</span></h2><ul class="cards">${before.map(row).join('')}</ul>` : ''}`;
-           })()
+       open.length
+         ? `<section><h2 class="section-title" translate="no">${esc(L('Now', 'Şimdi'))} <span class="count">${String(open.length)}</span></h2><ul class="cards work-list">${open.map((c, i) => openWork(c, now, i === 0)).join('')}</ul></section>`
+         : `<div class="panel empty" translate="no">${scene('plate')}<p>${esc(before.length ? L('You aren’t looking for a vehicle now.', 'Şu an bir araç aramıyorsunuz.') : L('Nothing yet. The vehicles you take appear here.', 'Henüz bir şey yok. Aldığınız araçlar burada görünür.'))}</p><p><a class="button" href="/hunts">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a></p></div>`
+     }
+     ${
+       before.length
+         ? card({
+             title: `<span translate="no">${esc(L('Earlier', 'Önceki'))}</span>`,
+             count: String(before.length),
+             flush: true,
+             body: `<ul class="rows past-list">${before.map(past).join('')}</ul>`,
+           })
+         : ''
      }`,
   );
 }
@@ -1535,6 +1587,12 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
       <li>${icon('clock')}<div><strong>${esc(L('The creditor pays', 'Alacaklı öder'))}</strong><span>${esc(L('Your payment is released once the creditor has paid for the vehicle.', 'Araç için alacaklı ödeme yapınca ödemeniz serbest kalır.'))}</span></div></li>
       <li>${icon('wallet')}<div><strong>${esc(L('We pay your IBAN', 'IBAN’ınıza öderiz'))}</strong><span>${esc(L('Net of any withholding tax. Open a payment for its statement.', 'Varsa stopaj düşülmüş net tutar. Özeti için ödemeyi açın.'))}</span></div></li>
     </ol>`;
+  const pay = (p: Earnings['payouts'][number]) =>
+    `<li><a class="row-link pay-row" href="/earnings/${attr(p.id)}">
+       ${plate(p.plate)}
+       <span class="row-text"><span class="status ${attr(p.status)}">${PAYOUT_TEXT[p.status] ?? data(p.status)}</span><span class="pay-parts"><span translate="no">${esc(L('Gross', 'Brüt'))} ${lira(p.gross_kurus)} · ${esc(L('Withheld', 'Kesinti'))} ${lira(p.withholding_kurus)}</span> · ${clock(p.updated_at)}</span></span>
+       <span class="row-end"><strong class="${p.status === 'cancelled' ? 'is-off' : 'earn'}">${lira(p.net_kurus)}</strong>${icon('arrow')}</span>
+     </a></li>`;
   return layout(
     'Earnings',
     { ...nav, current: 'earnings' },
@@ -1564,23 +1622,31 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
      ${
        e.payouts.length === 0
          ? `<div class="panel empty">${scene('inbox')}<p>No payments yet.</p></div>${steps}`
-         : `<h2 class="section-title" translate="no">${esc(L('Payments', 'Ödemeler'))} <span class="count">${String(e.payouts.length)}</span></h2>
-            <ul class="cards payments">${e.payouts
-              .map(
-                (p) => `<li class="card">
-                  <div class="card-head">${plate(p.plate)}<span class="status ${attr(p.status)}">${PAYOUT_TEXT[p.status] ?? data(p.status)}</span></div>
-                  <p class="amount"><strong class="earn">${lira(p.net_kurus)}</strong> <span class="hint" translate="no">${esc(L('net to you', 'size net'))}</span></p>
-                  <p class="hint"><span translate="no">${esc(L('Gross', 'Brüt'))}</span> ${lira(p.gross_kurus)} · <span translate="no">${esc(L('Withheld', 'Kesinti'))}</span> ${lira(p.withholding_kurus)} · ${clock(p.updated_at)}</p>
-                  <p><a class="button secondary" href="/earnings/${attr(p.id)}" translate="no">${icon('file')} ${esc(L('Statement', 'Özet'))}</a></p>
-                </li>`,
-              )
-              .join('')}</ul>
-            ${yearTable(e)}
-            <p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>
-            ${steps}`
+         : split(
+             `${card({
+               title: `<span translate="no">${esc(L('Payments', 'Ödemeler'))}</span>`,
+               count: String(e.payouts.length),
+               flush: true,
+               body: `<ul class="rows">${e.payouts.map(pay).join('')}</ul>`,
+               foot: `<span class="hint" translate="no">${esc(L('Amounts on the right are net to you. Open a payment for its statement.', 'Sağdaki tutarlar size net ödenendir. Özeti için ödemeyi açın.'))}</span>`,
+             })}
+              ${yearTable(e)}`,
+             `${card({
+               title: `<span translate="no">${esc(L('How you are paid', 'Nasıl ödenir'))}</span>`,
+               body: `${steps}<p class="hint" translate="no">${esc(STATEMENT_NOTE())}</p>`,
+             })}
+              ${card({
+                title: `<span translate="no">${esc(L('Paid to', 'Ödeme hesabı'))}</span>`,
+                body: `<p class="iban-line" translate="no">${esc(maskedIban(profile.iban))}</p><p><a href="/account#payment" translate="no">${esc(L('Change the IBAN or how you are paid', 'IBAN’ı ya da ödeme şeklini değiştir'))}</a></p>`,
+              })}`,
+           )
      }`,
   );
 }
+
+/** An IBAN by its ends: enough to recognise, not to read over a shoulder. */
+const maskedIban = (iban: string | null) =>
+  iban ? `${iban.slice(0, 4)} •••• •••• ${iban.slice(-4)}` : '—';
 
 /**
  * Each calendar year in totals, for the agent's own records or tax return, and the accountant's
@@ -1592,17 +1658,17 @@ function yearTable(e: Earnings): string {
   const limit = e.unregistered_limit_kurus ?? 0;
   const now = years[0];
   const over = limit > 0 && now !== undefined && now.unregistered_gross_kurus > limit;
-  return `<section translate="no">
+  return `<section class="years" translate="no">
       <h2 class="section-title">${esc(L('By year', 'Yıllara göre'))}</h2>
       ${
         over
           ? `<p class="error" role="status">${esc(L(`In ${now.year} you have earned more on gider pusulası than the limit Emanet’s accountant set (${liraText(limit)}). Consider registering for tax: talk to a tax adviser. Your payments go on; from then on you would issue your own e-Fatura or e-SMM.`, `${now.year} yılında gider pusulasıyla kazancınız Emanet’in mali müşavirinin belirlediği sınırı (${liraText(limit)}) aştı. Vergi mükellefiyeti açmayı düşünün: bir mali müşavire danışın. Ödemeleriniz sürer; o andan itibaren kendi e-Faturanızı veya e-SMM’nizi düzenlersiniz.`))}</p>`
           : ''
       }
-      <div class="table-wrap" tabindex="0" role="region"><table><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
+      <div class="table-wrap year-wrap"><table class="year-table"><thead><tr><th>${esc(L('Year', 'Yıl'))}</th><th class="num">${esc(L('Payments', 'Ödeme'))}</th><th class="num">${esc(L('Fee before VAT', 'KDV hariç bedel'))}</th><th class="num">${esc(L('VAT', 'KDV'))}</th><th class="num">${esc(L('Withheld', 'Stopaj'))}</th><th class="num">${esc(L('Net', 'Net'))}</th></tr></thead><tbody>${years
         .map(
           (y) =>
-            `<tr><td>${data(y.year)}</td><td class="num">${String(y.payouts)}</td><td class="num">${lira(y.gross_kurus)}</td><td class="num">${lira(y.kdv_kurus)}</td><td class="num">${lira(y.withholding_kurus)}</td><td class="num">${lira(y.net_kurus)}</td></tr>`,
+            `<tr><td>${data(y.year)}</td><td class="num" data-label="${attr(L('Payments', 'Ödeme'))}">${String(y.payouts)}</td><td class="num" data-label="${attr(L('Fee before VAT', 'KDV hariç bedel'))}">${lira(y.gross_kurus)}</td><td class="num" data-label="${attr(L('VAT', 'KDV'))}">${lira(y.kdv_kurus)}</td><td class="num" data-label="${attr(L('Withheld', 'Stopaj'))}">${lira(y.withholding_kurus)}</td><td class="num" data-label="${attr(L('Net', 'Net'))}">${lira(y.net_kurus)}</td></tr>`,
         )
         .join('')}</tbody></table></div>
       <p class="hint">${esc(L('By the year each fee was booked (the delivery). The withholding was declared and paid by Emanet.', 'Her ücretin kaydedildiği yıla (teslim) göre. Stopajı Emanet beyan etti ve ödedi.'))}</p>
@@ -1740,19 +1806,24 @@ export function earningsCsv(e: Earnings): string {
   const day = (unix: number) =>
     new Date(unix * 1000).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
   const head = [
-    'Reference',
-    'Vehicle',
-    'Gross TRY',
-    'Withholding TRY',
-    'Net TRY',
-    'Status',
-    'Created',
-    'Updated',
-    'VAT TRY',
-    'Withholding article',
-    'Document',
-    'Document number',
+    L('Reference', 'Referans'),
+    L('Vehicle', 'Araç'),
+    L('Gross TRY', 'Brüt TL'),
+    L('Withholding TRY', 'Stopaj TL'),
+    L('Net TRY', 'Net TL'),
+    L('Status', 'Durum'),
+    L('Created', 'Oluşturuldu'),
+    L('Updated', 'Güncellendi'),
+    L('VAT TRY', 'KDV TL'),
+    L('Withholding article', 'Stopaj maddesi'),
+    L('Document', 'Belge'),
+    L('Document number', 'Belge numarası'),
   ];
+  const documents: Record<string, string> = {
+    gider_pusulasi: 'Gider pusulası',
+    e_smm: 'e-SMM',
+    e_fatura: 'e-Fatura',
+  };
   const lines = e.payouts.map((p) =>
     [
       cell(p.id),
@@ -1760,12 +1831,12 @@ export function earningsCsv(e: Earnings): string {
       money(p.gross_kurus),
       money(p.withholding_kurus),
       money(p.net_kurus),
-      cell(p.status),
+      cell(translate(PAYOUT_TEXT[p.status] ?? p.status, currentLocale())),
       day(p.created_at),
       day(p.updated_at),
       money(p.kdv_kurus ?? 0),
       cell(p.withholding_basis ?? ''),
-      cell(p.document_kind ?? ''),
+      cell(documents[p.document_kind ?? ''] ?? ''),
       cell(p.document_no ?? ''),
     ].join(';'),
   );
@@ -1785,6 +1856,13 @@ const categoryName = (key: string) => {
   const pair = CATEGORY_TEXT[key];
   return pair ? L(pair[0], pair[1]) : key;
 };
+const CATEGORY_ICON: Record<string, IconName> = {
+  payment: 'wallet',
+  delivery: 'car',
+  account: 'user',
+  technical: 'alert',
+  other: 'info',
+};
 const TICKET_STATUS: Record<Ticket['status'], [string, string]> = {
   open: ['Waiting for 2earl', '2earl’den yanıt bekleniyor'],
   answered: ['2earl answered', '2earl yanıtladı'],
@@ -1794,11 +1872,34 @@ const ticketStatus = (status: Ticket['status']) => L(...TICKET_STATUS[status]);
 
 export function supportList(nav: Nav, list: Ticket[], noticeText: string | null): string {
   const row = (t: Ticket) =>
-    `<li class="card"><div class="card-head"><a href="/support/${attr(t.id)}">${data(t.subject)}</a>
-       <span class="status${t.status === 'answered' ? ' active' : ''}" translate="no">${esc(ticketStatus(t.status))}</span></div>
-       <p class="hint" translate="no">${esc(categoryName(t.category))} · ${clock(t.updated_at)}</p></li>`;
+    `<li><a class="row-link ticket-row${t.status === 'answered' ? ' is-new' : ''}" href="/support/${attr(t.id)}">
+       <span class="row-icon">${icon(CATEGORY_ICON[t.category] ?? 'mail')}</span>
+       <span class="row-text"><strong>${data(t.subject)}</strong><span translate="no">${esc(categoryName(t.category))} · ${clock(t.updated_at)}</span></span>
+       <span class="row-end"><span class="status${t.status === 'answered' ? ' active' : t.status === 'open' ? ' pending' : ''}" translate="no">${esc(ticketStatus(t.status))}</span></span>
+     </a></li>`;
+  const open = list.filter((t) => t.status !== 'closed');
+  const closed = list.filter((t) => t.status === 'closed');
+  const group = (title: string, tickets: Ticket[]) =>
+    tickets.length
+      ? card({
+          title: `<span translate="no">${esc(title)}</span>`,
+          count: String(tickets.length),
+          flush: true,
+          body: `<ul class="rows">${tickets.map(row).join('')}</ul>`,
+        })
+      : '';
+  const topics = card({
+    title: `<span translate="no">${esc(L('Ask about', 'Ne hakkında?'))}</span>`,
+    flush: true,
+    body: `<ul class="rows topic-rows" translate="no">${Object.keys(CATEGORY_TEXT)
+      .map(
+        (k) =>
+          `<li><a class="row-link" href="/support/new?category=${attr(k)}"><span class="row-icon">${icon(CATEGORY_ICON[k] ?? 'mail')}</span><span class="row-text"><strong>${esc(categoryName(k))}</strong></span><span class="row-end">${icon('arrow')}</span></a></li>`,
+      )
+      .join('')}</ul>`,
+  });
   return layout(
-    'Support',
+    'Help',
     { ...nav, current: 'support' },
     `${notice(noticeText)}<div translate="no">${pageHead({
       title: esc(L('Help', 'Yardım')),
@@ -1810,8 +1911,13 @@ export function supportList(nav: Nav, list: Ticket[], noticeText: string | null)
       ),
       actions: `<a class="button" href="/support/new">${icon('plus')}<span>${esc(L('New message', 'Yeni mesaj'))}</span></a>`,
     })}</div>
-     ${list.length === 0 ? `<div class="panel empty" translate="no">${scene('inbox')}<p>${esc(L('No messages yet.', 'Henüz mesaj yok.'))}</p></div>` : `<ul class="cards">${list.map(row).join('')}</ul>`}
-     <p class="hint" translate="no">${esc(L('Never write your password or a code in a message. For something urgent about a vehicle you hold, call the police first.', 'Mesaja parola ya da kod yazmayın. Elinizdeki bir araçla ilgili acil bir durumda önce polisi arayın.'))}</p>`,
+     ${split(
+       list.length === 0
+         ? `<div class="panel empty" translate="no">${scene('inbox')}<p>${esc(L('No messages yet.', 'Henüz mesaj yok.'))}</p></div>`
+         : `${group(L('Open', 'Açık'), open)}${group(L('Closed', 'Kapanan'), closed)}`,
+       `${topics}
+        <p class="callout safety" translate="no">${icon('lock')}<span>${esc(L('Never write your password or a code in a message. For something urgent about a vehicle you hold, call the police first.', 'Mesaja parola ya da kod yazmayın. Elinizdeki bir araçla ilgili acil bir durumda önce polisi arayın.'))}</span></p>`,
+     )}`,
   );
 }
 
@@ -1855,7 +1961,7 @@ export function supportNew(
   return layout(
     'New message',
     { ...nav, current: 'support' },
-    `${crumbs([`<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a>`, `<span translate="no">${esc(L('New message', 'Yeni mesaj'))}</span>`])}
+    `${crumbs([`<a href="/support" translate="no">${esc(L('Help', 'Yardım'))}</a>`, `<span translate="no">${esc(L('New message', 'Yeni mesaj'))}</span>`])}
      <h1 translate="no">${esc(L('New message', 'Yeni mesaj'))}</h1>
      ${answerTime}
      ${error(errorText)}
@@ -1938,7 +2044,7 @@ export function supportThread(
   return layout(
     t.ticket.subject,
     { ...nav, current: 'support' },
-    `${crumbs([`<a href="/support" translate="no">${esc(L('Support', 'Destek'))}</a>`, data(t.ticket.subject)])}${notice(noticeText)}
+    `${crumbs([`<a href="/support" translate="no">${esc(L('Help', 'Yardım'))}</a>`, data(t.ticket.subject)])}${notice(noticeText)}
      <h1>${data(t.ticket.subject)}</h1>
      <p class="hint" translate="no">${esc(categoryName(t.ticket.category))} · ${esc(ticketStatus(t.ticket.status))}</p>
      <ul class="cards">${t.messages.map(bubble).join('')}</ul>
@@ -1953,48 +2059,153 @@ export function supportThread(
   );
 }
 
+/** Whose turn a change of IBAN or way of being paid is, and what it asked for. */
+function changePanel(change: PayoutChange): string {
+  const asked = `<dl class="facts-list" translate="no">
+      ${change.iban ? `<div><dt>${esc(L('New IBAN', 'Yeni IBAN'))}</dt><dd class="iban-line">${esc(formatIbanDisplay(change.iban))}</dd></div>` : ''}
+      ${change.tax_class ? `<div><dt>${esc(L('How you are paid', 'Ödeme şekliniz'))}</dt><dd>${esc(TAX_CLASS_TEXT[change.tax_class]()[0])}</dd></div>` : ''}
+      ${change.vkn ? `<div><dt>VKN</dt><dd>${esc(change.vkn)}</dd></div>` : ''}
+      <div><dt>${esc(L('Asked on', 'Talep tarihi'))}</dt><dd>${clock(change.created_at)}</dd></div>
+    </dl>`;
+  if (change.status === 'pending') {
+    return `<div class="change change-waiting" translate="no" role="status">
+        <p class="change-head"><strong>${esc(L('Your change waits for approval', 'Değişikliğiniz onay bekliyor'))}</strong><span class="status pending">${esc(L('With Emanet Merkez', 'Emanet Merkez’de'))}</span></p>
+        ${asked}
+        <p class="hint">${esc(L('We may call you on your registered number to confirm it. Until it is approved, payments go on under the details above.', 'Doğrulamak için sizi kayıtlı numaranızdan arayabiliriz. Onaylanana kadar ödemeler yukarıdaki bilgilerle sürer.'))}</p>
+        <form method="post" action="/account/payment/withdraw"><button class="secondary" type="submit">${esc(L('Withdraw the change', 'Değişikliği geri çek'))}</button></form>
+      </div>`;
+  }
+  if (change.status === 'rejected') {
+    return `<div class="change change-refused" translate="no">
+        <p class="change-head"><strong>${esc(L('Your last change wasn’t approved', 'Son değişikliğiniz onaylanmadı'))}</strong></p>
+        ${change.note ? `<p>${esc(L('Reason:', 'Gerekçe:'))} ${esc(change.note)}</p>` : ''}
+        ${asked}
+      </div>`;
+  }
+  return '';
+}
+
+/** What the account page says about the form that was just sent. */
+export interface AccountProblem {
+  text: string;
+  /** The field the error is about, marked for the reader. */
+  field: string | null;
+  /** Which form it was. */
+  form: 'contact' | 'payment';
+  values: Record<string, string>;
+}
+
 export function account(
   nav: Nav,
   profile: AgentProfile,
-  values: Record<string, string>,
-  errorText: string | null,
+  /** The agent's latest change of IBAN or tax details; undefined before core offers them. */
+  change: PayoutChange | null | undefined,
+  problem: AccountProblem | null,
   noticeText: string | null,
-  /** The field the error is about, marked for the reader. */
-  field: string | null = null,
 ): string {
-  const locked = profile.status === 'active';
+  const saved = profileValues(profile);
+  const contactValues = problem?.form === 'contact' ? problem.values : saved;
+  const paymentValues = problem?.form === 'payment' ? problem.values : saved;
+  const said = (form: AccountProblem['form']) =>
+    problem?.form === form ? error(problem.text) : '';
+  const mark = (form: AccountProblem['form'], html: string) =>
+    markField(html, problem?.form === form ? problem.field : null);
+  const taxClass = (saved.tax_class ?? 'non_taxpayer') as TaxClass;
+  const [taxTitle, taxWhat] = TAX_CLASS_TEXT[taxClass]();
+  const initials = (profile.legal_name ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0))
+    .filter((_, i, all) => i === 0 || i === all.length - 1)
+    .join('')
+    .toLocaleUpperCase('tr-TR');
+  const who = `<section class="card who-card">
+      <span class="avatar" aria-hidden="true" translate="no">${initials ? esc(initials) : icon('user')}</span>
+      <div class="who-text">
+        <h2>${profile.legal_name ? data(profile.legal_name) : both('Your account', 'Hesabınız')}</h2>
+        <p>${profile.email ? data(profile.email) : '—'}</p>
+      </div>
+      <span class="status ${profile.status === 'active' ? 'active' : 'pending'}">${STATUS_TEXT[profile.status]}</span>
+    </section>`;
+  const contact = card({
+    id: 'contact',
+    title: both('Contact details', 'İletişim bilgileri'),
+    body: `${said('contact')}<form method="post" action="/account" class="stack">
+        ${mark(
+          'contact',
+          `<label>Mobile number <input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="${attr(contactValues.phone ?? '')}"></label>
+        <label><span translate="no">${esc(L('Home address', 'İkamet adresi'))}</span> <input name="address" required minlength="10" maxlength="300" autocomplete="street-address" value="${attr(contactValues.address ?? '')}">
+          <span class="hint" translate="no">${esc(L('As on your population register extract. Tax law wants it on the document for a payment to you.', 'Nüfus kayıt örneğinizdeki gibi. Vergi mevzuatı, size yapılan ödemenin belgesinde yer almasını ister.'))}</span></label>`,
+        )}
+        <div><button type="submit">Save</button></div>
+      </form>`,
+  });
+  const waiting = change?.status === 'pending';
+  const changeForm = `<details class="change-form"${problem?.form === 'payment' ? ' open' : ''}>
+        <summary class="button secondary" translate="no">${esc(waiting ? L('Ask for something else instead', 'Yerine başka bir değişiklik iste') : L('Change the IBAN or how you are paid', 'IBAN’ı ya da ödeme şeklini değiştir'))}</summary>
+        <form method="post" action="/account/payment" class="stack">
+          <p class="callout" translate="no">${icon('info')}<span>${esc(L('Emanet Merkez checks and approves every change. Nothing changes until then.', 'Her değişikliği Emanet Merkez kontrol eder ve onaylar. Onaya kadar hiçbir şey değişmez.'))}</span></p>
+          ${mark('payment', `${ibanField(paymentValues)}${taxFields(paymentValues)}`)}
+          <div><button type="submit" translate="no">${esc(L('Send for approval', 'Onaya gönder'))}</button></div>
+        </form>
+      </details>`;
+  const payment = card({
+    id: 'payment',
+    title: both('Your payment details', 'Ödeme bilgileriniz'),
+    body: `${said('payment')}
+      <dl class="facts-list" translate="no">
+        <div><dt>IBAN</dt><dd><span class="iban-line">${esc(formatIbanDisplay(profile.iban ?? '') || '—')}</span> ${
+          profile.iban_verified
+            ? `<span class="status active">${esc(L('Checked', 'Doğrulandı'))}</span>`
+            : `<span class="status pending">${esc(L('Not checked yet', 'Henüz doğrulanmadı'))}</span>`
+        }</dd></div>
+        <div><dt>${esc(L('How you are paid', 'Ödeme şekliniz'))}</dt><dd><strong>${esc(taxTitle)}</strong><span class="hint">${esc(taxWhat)}</span></dd></div>
+        ${profile.vkn ? `<div><dt>VKN</dt><dd>${esc(profile.vkn)}</dd></div>` : ''}
+      </dl>
+      ${change ? changePanel(change) : ''}
+      ${
+        change === undefined
+          ? `<p class="hint" translate="no">${esc(L('To change these, write to us under Help.', 'Bunları değiştirmek için Yardım’dan bize yazın.'))}</p>`
+          : changeForm
+      }`,
+  });
+  const checked = card({
+    title: both('Checked details', 'Doğrulanmış bilgiler'),
+    body: `<dl class="facts-list" translate="no">
+        <div><dt>${esc(L('Name', 'Ad soyad'))}</dt><dd>${esc(profile.legal_name ?? '—')}</dd></div>
+        <div><dt>${esc(L('City you work in', 'Çalıştığınız şehir'))}</dt><dd>${esc(profile.city ?? '—')}</dd></div>
+        <div><dt>${esc(L('Strikes', 'İhtarlar'))}</dt><dd>${String(profile.strikes)}</dd></div>
+      </dl>
+      <p class="hint" translate="no">${esc(L('Your name and city were checked when you joined.', 'Adınız ve şehriniz katılırken doğrulandı.'))} <a href="/support/new?category=account">${esc(L('Ask 2earl to change them', 'Değiştirmek için 2earl’e yazın'))}</a></p>`,
+  });
+  // Before the account is active the whole application is still open, and is checked as a whole.
+  const application = card({
+    title: both('Your details', 'Bilgileriniz'),
+    body: `${said('contact')}<form method="post" action="/account" class="stack">
+        ${mark('contact', profileFields(contactValues))}
+        <div><button type="submit">Save</button></div>
+      </form>`,
+  });
+  const more = card({
+    title: 'More',
+    flush: true,
+    body: `<ul class="rows" translate="no">
+      <li><a class="row-link" href="/support"><span class="row-icon">${icon('mail')}</span><span class="row-text"><strong>${esc(L('Help', 'Yardım'))}</strong><span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></span></a></li>
+      <li><a class="row-link" href="/terms"><span class="row-icon">${icon('guide')}</span><span class="row-text"><strong>${esc(L('Rules for agents', 'Görevli kuralları'))}</strong><span>${esc(L('What you may and may not do', 'Ne yapabilir, ne yapamazsınız'))}</span></span></a></li>
+      <li><a class="row-link" href="/privacy"><span class="row-icon">${icon('lock')}</span><span class="row-text"><strong>${esc(L('My data', 'Verilerim'))}</strong><span>${esc(L('What Emanet holds about you; erasure', 'Emanet’in hakkınızda tuttukları; silme'))}</span></span></a></li>
+      <li><a class="row-link" href="/agreement"><span class="row-icon">${icon('file')}</span><span class="row-text"><strong>${esc(L('Agreement', 'Sözleşme'))}</strong><span>${esc(L('What you agreed to', 'Kabul ettikleriniz'))}</span></span></a></li>
+      <li><a class="row-link" href="https://login.2earl.com/account"><span class="row-icon">${icon('key')}</span><span class="row-text"><strong>${esc(L('Your 2earl account', '2earl hesabınız'))}</strong><span>${esc(L('Sign-in, deleting your account', 'Giriş, hesabı silme'))}</span></span></a></li>
+    </ul>
+    <div class="card-foot"><form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`,
+  });
   return layout(
     'Account',
     { ...nav, current: 'account' },
-    `${notice(noticeText)}${pageHead({ title: 'Your details' })}
+    `${notice(noticeText)}${pageHead({ title: both('Account', 'Hesap') })}
+     ${who}
      ${split(
-       `${error(errorText)}
-        <form method="post" action="/account" class="stack">
-          ${markField(profileFields(values, locked), field)}
-          ${locked ? '<p class="hint">Your name, city and tax details were checked; to change them, contact 2earl. A new IBAN has to be checked again before you are paid.</p>' : ''}
-          <div><button type="submit">Save</button></div>
-        </form>`,
-       `${card({
-         title: 'Your account',
-         body: `<dl class="facts">
-           <dt>Status</dt><dd>${STATUS_TEXT[profile.status]}</dd>
-           <dt>Email</dt><dd>${profile.email ? data(profile.email) : '—'}</dd>
-           <dt>IBAN</dt><dd>${profile.iban_verified ? 'Checked' : 'Not checked yet'}</dd>
-           <dt>Strikes</dt><dd translate="no">${String(profile.strikes)}</dd>
-         </dl>`,
-       })}
-       ${card({
-         title: 'More',
-         flush: true,
-         body: `<ul class="rows" translate="no">
-           <li><a class="row-link" href="/support"><span class="row-icon">${icon('mail')}</span><span class="row-text"><strong>${esc(L('Help', 'Yardım'))}</strong><span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></span></a></li>
-           <li><a class="row-link" href="/privacy"><span class="row-icon">${icon('lock')}</span><span class="row-text"><strong>${esc(L('My data', 'Verilerim'))}</strong><span>${esc(L('What Emanet holds about you; erasure', 'Emanet’in hakkınızda tuttukları; silme'))}</span></span></a></li>
-           <li><a class="row-link" href="/agreement"><span class="row-icon">${icon('file')}</span><span class="row-text"><strong>${esc(L('Agreement', 'Sözleşme'))}</strong><span>${esc(L('What you agreed to', 'Kabul ettikleriniz'))}</span></span></a></li>
-           <li><a class="row-link" href="https://login.2earl.com/account"><span class="row-icon">${icon('key')}</span><span class="row-text"><strong>${esc(L('Your 2earl account', '2earl hesabınız'))}</strong><span>${esc(L('Sign-in, deleting your account', 'Giriş, hesabı silme'))}</span></span></a></li>
-         </ul>
-         <div class="card-foot"><form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`,
-       })}`,
-       true,
+       profile.status === 'active' ? `${payment}${contact}` : application,
+       `${profile.status === 'active' ? checked : ''}${more}`,
      )}`,
   );
 }
@@ -2218,7 +2429,7 @@ export interface HomeData {
 
 /** Where an open claim stands, in the words of its step bar. */
 function claimStep(c: MyClaim): string {
-  if (c.state === 'searching') return L('Look', 'Ara');
+  if (c.state === 'searching') return L('Look for it', 'Aracı arayın');
   return c.under_review
     ? L('2earl checks', '2earl kontrol eder')
     : L('Upload the documents', 'Belgeleri yükleyin');
@@ -2239,22 +2450,28 @@ export function agentHome(
   const first = (profile.legal_name ?? '').split(' ')[0] ?? '';
   const nearest = open[0];
   const hoursLeft = nearest ? Math.max(0, (nearest.expires_at - now) / 3600) : null;
-  const work = card({
-    title: esc(L('Your work now', 'Şu anki işiniz')),
-    ...(open.length ? { count: String(open.length) } : {}),
-    flush: true,
-    body: open.length
-      ? `<ul class="rows">${open
-          .map(
-            (c) => `<li><a class="row-link" href="/claims/${attr(c.id)}">
+  // The vehicle whose time runs out first is the day's work: large, with its one next step.
+  const others = open.slice(1);
+  const work = open.length
+    ? `<section class="home-work"><h2 class="section-title" translate="no">${esc(L('Your work now', 'Şu anki işiniz'))} <span class="count">${String(open.length)}</span></h2>
+         <ul class="cards work-list">${open
+           .slice(0, 1)
+           .map((c) => openWork(c, now, true))
+           .join('')}</ul>
+         ${
+           others.length
+             ? `<section class="card flush"><div class="card-body"><ul class="rows">${others
+                 .map(
+                   (c) => `<li><a class="row-link" href="/claims/${attr(c.id)}">
               ${plate(c.plate)}
               <span class="row-text"><strong>${data([c.make, c.model].filter(Boolean).join(' '))}</strong><span translate="no">${esc(claimStep(c))}</span></span>
-              <span class="row-end"><span class="status ${c.expires_at - now < 3 * 3600 ? 'expired' : 'active'}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></span>
+              <span class="row-end"><span class="status ${c.expires_at - now < URGENT_SECONDS ? 'expired' : 'active'}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></span>
             </a></li>`,
-          )
-          .join('')}</ul>`
-      : `<div class="panel empty">${scene('road')}<p translate="no">${esc(L('You aren’t looking for a vehicle now. Choose one near you.', 'Şu an bir araç aramıyorsunuz. Yakınınızdan birini seçin.'))}</p><p><a class="button" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a></p></div>`,
-  });
+                 )
+                 .join('')}</ul></div></section>`
+             : ''
+         }</section>`
+    : `<div class="panel empty">${scene('road')}<p translate="no">${esc(L('You aren’t looking for a vehicle now. Choose one near you.', 'Şu an bir araç aramıyorsunuz. Yakınınızdan birini seçin.'))}</p><p><a class="button" href="/hunts" translate="no">${icon('car')}<span>${esc(L('Find a vehicle', 'Araç bul'))}</span></a></p></div>`;
   const city = profile.city;
   const mine = d.areas && city ? d.areas.filter((a) => a.city === city) : [];
   const elsewhere = d.areas
@@ -2264,19 +2481,18 @@ export function agentHome(
     d.areas === null
       ? ''
       : card({
-          title: esc(
+          title: `<span translate="no">${esc(
             city
               ? L(`Vehicles in ${city}`, `${city} içindeki araçlar`)
               : L('Vehicles to find', 'Aranacak araçlar'),
-          ),
+          )}</span>`,
           ...(mine.length ? { count: String(mine.reduce((sum, a) => sum + a.vehicles, 0)) } : {}),
-          flush: true,
           body: mine.length
-            ? `<ul class="rows">${mine
-                .slice(0, 6)
+            ? `<ul class="chips" translate="no">${mine
+                .slice(0, 8)
                 .map(
                   (a) =>
-                    `<li><a class="row-link" href="/hunts?${attr(new URLSearchParams({ city: a.city, district: a.district }).toString())}"><span class="row-icon">${icon('pin')}</span><span class="row-text"><strong translate="no">${esc(a.district)}</strong></span><span class="row-end"><span class="num" translate="no">${String(a.vehicles)}</span></span></a></li>`,
+                    `<li><a href="${attr(huntLink(a.city, a.district))}">${esc(a.district)} <span class="count">${String(a.vehicles)}</span></a></li>`,
                 )
                 .join('')}</ul>`
             : `<p translate="no">${esc(L('Nothing to look for in your city right now.', 'Şu anda şehrinizde aranacak araç yok.'))}</p>`,
@@ -2284,7 +2500,7 @@ export function agentHome(
         });
   const payments = d.earnings
     ? card({
-        title: esc(L('Recent payments', 'Son ödemeler')),
+        title: both('Recent payments', 'Son ödemeler'),
         flush: true,
         body: d.earnings.payouts.length
           ? `<ul class="rows">${d.earnings.payouts
@@ -2313,10 +2529,10 @@ export function agentHome(
         </div></section>`
       : '';
   const accountCard = card({
-    title: esc(L('Your account', 'Hesabınız')),
+    title: both('Your account', 'Hesabınız'),
     body: `${facts([
       [
-        esc(L('Status', 'Durum')),
+        both('Status', 'Durum'),
         `<span class="status active" translate="no">${esc(L('Active', 'Etkin'))}</span>`,
       ],
       [
@@ -2325,12 +2541,12 @@ export function agentHome(
           ? `<span translate="no">${esc(L('Checked', 'Doğrulandı'))}</span>`
           : `<span class="status pending" translate="no">${esc(L('Not checked yet', 'Henüz doğrulanmadı'))}</span>`,
       ],
-      [esc(L('Strikes', 'Uyarılar')), `<span translate="no">${String(profile.strikes)}</span>`],
+      [both('Strikes', 'İhtarlar'), `<span translate="no">${String(profile.strikes)}</span>`],
     ])}
     <p><a href="/account" translate="no">${esc(L('Your details', 'Bilgileriniz'))}</a> · <a href="/terms">Rules for agents</a></p>`,
   });
   const help = card({
-    title: esc(L('Questions?', 'Sorunuz mu var?')),
+    title: both('Questions?', 'Sorunuz mu var?'),
     body: `<p translate="no">${esc(L('Write to 2earl about a payment, a vehicle or your account. The answer comes here and by email.', 'Bir ödeme, araç ya da hesabınız hakkında 2earl’e yazın. Yanıt burada görünür, e-postayla da bildirilir.'))}</p>
       <p><a class="button secondary" href="/support/new" translate="no">${icon('mail')}<span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></a></p>`,
   });
@@ -2382,7 +2598,7 @@ export function agentHome(
      ])}</div>
      ${
        d.mailProblem
-         ? `<p class="error" role="alert" translate="no">${esc(L('Our emails to', 'E-postalarımız'))} ${data(d.mailProblem.address)} ${esc(L('don’t arrive: the mailbox refused them or they were marked as spam. You miss notices and replies. Write to us under Support with the right address, or mark our mail as not spam.', 'adresine ulaşmıyor: posta kutusu reddetti ya da spam olarak işaretlendi. Bildirimleri ve yanıtları kaçırıyorsunuz. Doğru adresi Destek’ten bize yazın ya da e-postalarımızı spam değil olarak işaretleyin.'))} <a href="/support/new">${esc(L('Write to Support', 'Destek’e yaz'))}</a></p>`
+         ? `<p class="error" role="alert" translate="no">${esc(L('Our emails to', 'E-postalarımız'))} ${data(d.mailProblem.address)} ${esc(L('don’t arrive: the mailbox refused them or they were marked as spam. You miss notices and replies. Write to us under Help with the right address, or mark our mail as not spam.', 'adresine ulaşmıyor: posta kutusu reddetti ya da spam olarak işaretlendi. Bildirimleri ve yanıtları kaçırıyorsunuz. Doğru adresi Yardım’dan bize yazın ya da e-postalarımızı spam değil olarak işaretleyin.'))} <a href="/support/new">${esc(L('Write to us', 'Yardım’a yaz'))}</a></p>`
          : ''
      }
      ${firstDayCard}

@@ -231,6 +231,7 @@ export class FieldApi extends WorkerEntrypoint {
     const a = agentFor(id);
     if (!/^TR\\d{24}$/.test(input.iban.replace(/\\s/g, ''))) return fail('invalid_iban');
     if (a.status === 'active' && input.legalName !== a.legal_name) return fail('profile_locked');
+    if (a.status === 'active' && (input.iban.replace(/\\s/g, '') !== a.iban || input.taxProfile !== a.tax_profile)) return fail('approval_needed');
     if (!a.id_given && !input.tckn) return fail('invalid_tckn');
     if (input.tckn === '10000000146') return fail('tckn_taken');
     if (input.tckn) { a.id_given = true; a.birth_year = input.birthYear; }
@@ -239,6 +240,28 @@ export class FieldApi extends WorkerEntrypoint {
       address: input.address ?? a.address ?? null });
     return ok(null);
   }
+  async payoutChange(id) { return ok(s.payoutChanges?.get(id) ?? null); }
+  async requestPayoutChange(id, input) {
+    log('requestPayoutChange', [id, input]);
+    const a = agentFor(id);
+    if (a.status !== 'active') return fail('agent_not_active');
+    const iban = input.iban.replace(/\\s/g, '');
+    if (!/^TR\\d{24}$/.test(iban)) return fail('invalid_iban');
+    if (input.taxProfile !== 'individual' && !input.vkn) return fail('invalid_vkn');
+    const tax = input.taxProfile !== a.tax_profile;
+    if (iban === a.iban && !tax) return fail('nothing_changed');
+    const change = { id: 'pc-1', iban: iban === a.iban ? null : iban, tax_class: tax ? (input.taxProfile === 'company' ? 'company' : input.taxRegime) : null,
+      vkn: tax ? (input.vkn ?? null) : null, status: 'pending', note: null, created_at: now(), decided_at: null };
+    (s.payoutChanges ??= new Map()).set(id, change);
+    return ok(change);
+  }
+  async withdrawPayoutChange(id) {
+    const change = s.payoutChanges?.get(id);
+    if (change?.status !== 'pending') return fail('payout_change_not_pending');
+    change.status = 'withdrawn';
+    return ok(null);
+  }
+  async testRefusePayoutChange(id, note) { Object.assign(s.payoutChanges.get(id), { status: 'rejected', note, decided_at: now() }); }
   async requestEmailCode(id, input) {
     log('requestEmailCode', [id, input]);
     if (!input.email.includes('@')) return fail('invalid_email');

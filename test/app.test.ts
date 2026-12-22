@@ -569,15 +569,60 @@ describe('finding a vehicle', () => {
     expect(money).toContain('₺5,000.00');
     expect(money).toContain('Paid');
     const account = await (await request('/account', { headers: { Cookie: cookie } })).text();
-    expect(account).toContain('readonly');
-    const locked = await post('/account', cookie, {
+    expect(account).toContain('Your payment details');
+    expect(account).toContain('TR33 0006 1005 1978 6457 8413 26');
+    // The phone and the address are the agent's own to change; what was checked is not taken
+    // from this form, whatever it sends.
+    const saved = await post('/account', cookie, {
       legal_name: 'Başka Biri',
-      city: 'İzmir',
-      phone: '05321234567',
-      iban: 'TR330006100519786457841326',
-      tax_profile: 'individual',
+      iban: 'TR320010009999901234567890',
+      phone: '05329998877',
+      address: 'Yeni Mah. Yeni Sk. No:2 İzmir',
     });
-    expect(locked.status).toBe(422);
+    expect(saved.headers.get('Location')).toBe('/account?done=saved');
+    expect((await callsOf('updateProfile')).at(-1)?.[1]).toMatchObject({
+      legalName: 'Ayşe Yılmaz',
+      phone: '05329998877',
+      iban: 'TR330006100519786457841326',
+    });
+  });
+
+  it('asks Emanet Merkez to approve a new IBAN or way of being paid', async () => {
+    const cookie = await signIn('active-1');
+    const read = async () => (await request('/account', { headers: { Cookie: cookie } })).text();
+    const same = { iban: 'TR33 0006 1005 1978 6457 8413 26', tax_class: 'non_taxpayer' };
+    const wrong = await post('/account/payment', cookie, { ...same, iban: 'TR12' });
+    expect(wrong.status).toBe(422);
+    const shown = await wrong.text();
+    expect(shown).toContain('That IBAN isn’t valid');
+    expect(shown).toContain('<details class="change-form" open>');
+    expect(shown).toContain('aria-invalid="true"');
+    expect(await (await post('/account/payment', cookie, same)).text()).toContain('already in use');
+    const asked = await post('/account/payment', cookie, {
+      iban: 'TR32 0010 0099 9990 1234 5678 90',
+      tax_class: 'professional',
+      vkn: '1234567890',
+    });
+    expect(asked.headers.get('Location')).toBe('/account?done=payout_requested#payment');
+    expect((await callsOf('requestPayoutChange')).at(-1)?.[1]).toEqual({
+      iban: 'TR32 0010 0099 9990 1234 5678 90',
+      taxProfile: 'sole_trader',
+      taxRegime: 'professional',
+      vkn: '1234567890',
+    });
+    const waiting = await read();
+    expect(waiting).toContain('Your change waits for approval');
+    expect(waiting).toContain('TR32 0010 0099 9990 1234 5678 90');
+    // Still paid as before until then.
+    expect(waiting).toContain('TR33 0006 1005 1978 6457 8413 26');
+    await coreHooks().testRefusePayoutChange('active-1', 'IBAN başkasının adına.');
+    expect(await read()).toContain('IBAN başkasının adına.');
+    await post('/account/payment', cookie, { ...same, iban: 'TR320010009999901234567890' });
+    expect((await post('/account/payment/withdraw', cookie)).headers.get('Location')).toBe(
+      '/account?done=payout_withdrawn#payment',
+    );
+    expect(await read()).not.toContain('Your change waits for approval');
+    expect((await post('/account/payment/withdraw', cookie)).status).toBe(422);
   });
 
   it('shows the payment flow, a statement and a CSV of all payments', async () => {
@@ -641,8 +686,8 @@ describe('finding a vehicle', () => {
     expect(csv.headers.get('Content-Type')).toContain('text/csv');
     expect(csv.headers.get('Content-Disposition')).toContain('attachment');
     const body = await csv.text();
-    expect(body).toContain('"po-1";"06AB123";5000,00;0,00;5000,00;"sent"');
-    expect(body).toContain(';"GVK 94/2-b";"gider_pusulasi";"GP-2026-000004"');
+    expect(body).toContain('"po-1";"06AB123";5000,00;0,00;5000,00;"Paid"');
+    expect(body).toContain(';"GVK 94/2-b";"Gider pusulası";"GP-2026-000004"');
     expect((await request('/earnings.csv')).status).toBe(302);
   });
 
@@ -1011,8 +1056,8 @@ describe('field-ready UX and strict CSP compliance', () => {
 
     const huntsHtml = await (await request('/hunts', { headers: { Cookie: cookie } })).text();
     expect(huntsHtml).toContain('class="card hunt-card" data-earn="');
-    expect(huntsHtml).toContain('class="secondary copy-btn copy-plate-btn"');
-    expect(huntsHtml).toContain('class="hunt-area-chip"');
+    expect(huntsHtml).toContain('class="copy-icon" data-copy="35 KL 789"');
+    expect(huntsHtml).toContain('class="hunt-where"');
 
     const claimRes = await post('/hunts/v-1/claim', cookie, {});
     const claimPath = claimRes.headers.get('Location') ?? '';

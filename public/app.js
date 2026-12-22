@@ -926,7 +926,8 @@
     void writeText(text)
       .then((ok) => {
         if (!ok) return;
-        button.textContent = done;
+        const iconOnly = button.classList.contains('copy-icon');
+        if (!iconOnly) button.textContent = done;
         button.classList.add('copied');
         if (typeof window.CustomEvent === 'function') {
           document.dispatchEvent(
@@ -938,7 +939,7 @@
         window.clearTimeout(Number(button.dataset.timer || 0));
         button.dataset.timer = String(
           window.setTimeout(() => {
-            button.textContent = button.dataset.label || label;
+            if (!iconOnly) button.textContent = button.dataset.label || label;
             button.classList.remove('copied');
           }, 1800),
         );
