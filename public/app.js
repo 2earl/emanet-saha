@@ -317,6 +317,8 @@
         ? `${mb} MB’tan büyük. Daha küçüğünü seçin.`
         : `Larger than ${mb} MB. Choose a smaller one.`,
     tooMany: (n) => (tr ? `En çok ${n} dosya seçebilirsiniz.` : `Choose at most ${n} files.`),
+    choosePhoto: tr ? 'Fotoğraf seç' : 'Choose a photo',
+    anotherPhoto: tr ? 'Başka fotoğraf seç' : 'Choose another photo',
     sending: tr ? 'Gönderiliyor…' : 'Sending…',
   };
   const size = (bytes) =>
@@ -337,7 +339,12 @@
     const submits = form.querySelectorAll('[data-picker-submit]');
     // The button's icon stays; only its words change (text, never HTML).
     const glyph = button.querySelector('svg');
-    const first = button.textContent.trim();
+    const large = field.classList.contains('picker-large');
+    // A computer has no camera to open: its button says what will happen there.
+    const computer =
+      kind === 'photo' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const first = computer ? say.choosePhoto : button.textContent.trim();
+    if (computer) button.replaceChildren(...(glyph ? [glyph, ' '] : []), first);
     const primary = !button.classList.contains('secondary');
 
     const show = () => {
@@ -358,7 +365,7 @@
         li.append(thumb);
         if (file.type.startsWith('image/') && 'createImageBitmap' in window) {
           window
-            .createImageBitmap(file, { resizeHeight: 176, resizeQuality: 'medium' })
+            .createImageBitmap(file, { resizeHeight: large ? 900 : 176, resizeQuality: 'medium' })
             .then((bitmap) => {
               const canvas = document.createElement('canvas');
               canvas.width = bitmap.width;
@@ -395,7 +402,7 @@
       const chosen = files.length > 0;
       button.replaceChildren(
         ...(glyph ? [glyph, ' '] : []),
-        chosen ? (say.again[kind] ?? say.again.document) : first,
+        chosen ? (computer ? say.anotherPhoto : (say.again[kind] ?? say.again.document)) : first,
       );
       if (primary) button.classList.toggle('secondary', chosen);
       wait();
@@ -480,31 +487,45 @@
     if (status) status.textContent = text;
   };
   const tr = document.documentElement.lang === 'tr';
-  const watchId = navigator.geolocation.watchPosition(
-    (position) => {
-      set('lat', position.coords.latitude.toFixed(6));
-      set('lng', position.coords.longitude.toFixed(6));
-      set('accuracy', Math.round(position.coords.accuracy));
-      set('taken_at', Date.now());
-      box?.classList.add('is-found');
-      box?.classList.remove('is-error');
-      say(
-        tr
-          ? `Konum alındı (±${Math.round(position.coords.accuracy)} m).`
-          : `Location found (±${Math.round(position.coords.accuracy)} m).`,
-      );
-    },
-    () => {
-      box?.classList.add('is-error');
-      box?.classList.remove('is-found');
-      say(
-        tr
-          ? 'Konum alınamadı. Bu site için konuma izin verin ya da fotoğrafı konum açıkken çekin.'
-          : 'No location. Allow location for this site, or take the photo with location on.',
-      );
-    },
-    { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 },
-  );
+  const again = form.querySelector('[data-location-retry]');
+  let watchId;
+  const watch = () => {
+    if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        set('lat', position.coords.latitude.toFixed(6));
+        set('lng', position.coords.longitude.toFixed(6));
+        set('accuracy', Math.round(position.coords.accuracy));
+        set('taken_at', Date.now());
+        box?.classList.add('is-found');
+        box?.classList.remove('is-error');
+        if (again) again.hidden = true;
+        say(
+          tr
+            ? `Konum alındı (±${Math.round(position.coords.accuracy)} m).`
+            : `Location found (±${Math.round(position.coords.accuracy)} m).`,
+        );
+      },
+      () => {
+        box?.classList.add('is-error');
+        box?.classList.remove('is-found');
+        if (again) again.hidden = false;
+        say(
+          tr
+            ? 'Konum alınamadı. Bu site için konuma izin verin ya da fotoğrafı konum açıkken çekin.'
+            : 'No location. Allow location for this site, or take the photo with location on.',
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 },
+    );
+  };
+  watch();
+  again?.addEventListener('click', () => {
+    box?.classList.remove('is-error');
+    again.hidden = true;
+    say(tr ? 'Konumunuz alınıyor…' : 'Finding your location…');
+    watch();
+  });
   window.addEventListener('pagehide', () => navigator.geolocation.clearWatch(watchId));
 })();
 
@@ -752,13 +773,42 @@
     return data;
   };
   // Sent when the server moved on to the next page (a redirect); the same page again means it
-  // said no, with the reason on that page.
-  const post = (action, fields) =>
-    fetch(action, {
-      method: 'POST',
-      body: body(fields),
-      credentials: 'same-origin',
-      signal: AbortSignal.timeout(60_000),
+  // said no, with the reason on that page. A slow network may take minutes over a photo, so only
+  // one that stands still for 45 seconds is given up.
+  const STALLED = 45_000;
+  const post = (action, fields, onProgress) =>
+    new Promise((resolve, reject) => {
+      const request = new window.XMLHttpRequest();
+      let timer = 0;
+      const alive = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => request.abort(), STALLED);
+      };
+      const failed = () => {
+        window.clearTimeout(timer);
+        reject(new Error('network'));
+      };
+      request.open('POST', action);
+      request.upload.addEventListener('progress', (event) => {
+        alive();
+        if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+      });
+      request.addEventListener('progress', alive);
+      request.addEventListener('error', failed);
+      request.addEventListener('abort', failed);
+      request.addEventListener('load', () => {
+        window.clearTimeout(timer);
+        const url = request.responseURL || action;
+        resolve({
+          ok: request.status >= 200 && request.status < 300,
+          status: request.status,
+          url,
+          redirected: new URL(url).pathname !== new URL(action, window.location.href).pathname,
+          text: request.responseText,
+        });
+      });
+      alive();
+      request.send(body(fields));
     });
 
   // Sent: the server moved on to another page, and not to sign-in (a session that ran out).
@@ -771,6 +821,8 @@
   const transient = (response) =>
     response.status >= 500 || response.status === 429 || response.status === 408;
 
+  // What this page is sending itself, so the queue doesn't send it a second time.
+  const inFlight = new Set();
   let flushing = false;
   // While online the 'online' event won't fire again, so server trouble gets a timed retry.
   let retryTimer = 0;
@@ -783,8 +835,8 @@
     flushing = true;
     syncing = true;
     try {
-      const waiting = await all();
-      if (!waiting?.length) return show('', 0);
+      const waiting = (await all())?.filter((item) => !inFlight.has(item.id));
+      if (!waiting?.length) return inFlight.size ? undefined : show('', 0);
       show(say.sending, waiting.length);
       let refused = false;
       for (const [index, item] of waiting.entries()) {
@@ -804,6 +856,9 @@
           return show(say.waiting(left), left);
         }
         await remove(item.id);
+        document.dispatchEvent(
+          new window.CustomEvent('emanet:outbox', { detail: { id: item.id, response } }),
+        );
         if (!accepted(response)) refused = true;
       }
       if (!refused) {
@@ -826,52 +881,182 @@
     }
   };
 
+  const parsed = (response) => new window.DOMParser().parseFromString(response.text, 'text/html');
+  // The server's reason, from the page it answered with.
+  const reasonOf = (response) =>
+    parsed(response).querySelector('main .error[role=alert]')?.textContent.trim() ?? '';
+
+  // Sends a form: kept on the phone first, so closing the page or losing the signal halfway loses
+  // nothing. Answers how it went: sent, refused, signin, kept, or failed (it couldn't be kept).
+  const deliver = async (form, onProgress) => {
+    const fields = entries(form);
+    const id = await add({ action: form.action, fields, saved_at: Date.now() }).catch(() => null);
+    if (id !== null) inFlight.add(id);
+    const response = await post(form.action, fields, onProgress).catch(() => null);
+    let how = 'kept';
+    if (response && accepted(response)) how = 'sent';
+    else if (response && toSignIn(response)) how = 'signin';
+    else if (response && !transient(response)) how = 'refused';
+    else if (id === null) how = 'failed';
+    if (id !== null && (how === 'sent' || how === 'refused')) await remove(id).catch(() => {});
+    inFlight.delete(id);
+    if (how === 'kept' && navigator.onLine) retry();
+    return { how, id, response };
+  };
+  const unlock = (form) => {
+    for (const button of form.querySelectorAll('[data-picker-submit]')) {
+      button.disabled = false;
+      if (button.dataset.label) button.textContent = button.dataset.label;
+    }
+  };
+  const percent = (part) => (tr ? `%${Math.floor(part * 100)}` : `${Math.floor(part * 100)}%`);
+
+  // The sighting: the call to 112 comes up at once and the photo goes behind it.
+  const sighting = document.getElementById('sighting');
+  const view = document.querySelector('[data-sight]');
+  const callView = document.querySelector('[data-call]');
+  const callsAtOnce = Boolean(sighting && view && callView);
+  if (callsAtOnce) {
+    const words = {
+      sending: tr
+        ? 'Fotoğraf gönderiliyor. Siz aramaya geçin.'
+        : 'Sending the photo. Go ahead and call.',
+      sent: tr ? 'Fotoğraf ve konum gönderildi.' : 'Photo and location sent.',
+      kept: tr
+        ? 'Şu an gönderilemedi. Fotoğraf bu telefonda duruyor, bağlantı gelince kendiliğinden gidecek. 112’yi aramak için internet gerekmez.'
+        : 'Couldn’t send just now. The photo stays on this phone and goes by itself once there is a connection. Calling 112 needs no internet.',
+      fix: tr ? 'Düzelt ve yeniden gönder' : 'Fix it and send again',
+      refused: tr ? 'Gönderilemedi.' : 'It wasn’t sent.',
+      map: tr ? 'Sokak adını haritada gör' : 'See the street name on the map',
+    };
+    const status = callView.querySelector('[data-send-status]');
+    const after = callView.querySelector('[data-after]');
+    const where = callView.querySelector('[data-where]');
+    let keptId = null;
+    const tell = (state, text, extra) => {
+      status.hidden = false;
+      status.className = `send-status is-${state}`;
+      status.replaceChildren(text, ...(extra ? [' ', extra] : []));
+    };
+    const sent = (response) => {
+      keptId = null;
+      tell('sent', words.sent);
+      // The server knows which address is close by.
+      const known = parsed(response).querySelector('[data-where]');
+      if (known) where.replaceChildren(...known.childNodes);
+      after.hidden = false;
+      window.history.replaceState(null, '', response.url);
+    };
+    const refused = (response) => {
+      keptId = null;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = words.fix;
+      button.addEventListener('click', () => {
+        callView.hidden = true;
+        view.hidden = false;
+        window.scrollTo(0, 0);
+      });
+      tell('refused', reasonOf(response) || words.refused, button);
+      status.scrollIntoView({ block: 'center' });
+    };
+    // Until the server answers: the point the phone knows, to find the street name on a map.
+    const place = () => {
+      const lat = sighting.elements.namedItem('lat').value;
+      const lng = sighting.elements.namedItem('lng').value;
+      where.querySelector('[data-point]')?.remove();
+      if (!lat || !lng) return;
+      const line = document.createElement('p');
+      line.dataset.point = '';
+      const link = document.createElement('a');
+      link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = words.map;
+      const point = document.createElement('span');
+      point.className = 'hint';
+      point.textContent = `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+      line.append(link, ' ', point);
+      where.append(line);
+    };
+    document.addEventListener('emanet:outbox', (event) => {
+      const { id, response } = event.detail;
+      if (keptId === null || id !== keptId) return;
+      if (accepted(response)) sent(response);
+      else refused(response);
+    });
+    sighting.addEventListener('submit', async (event) => {
+      if (event.defaultPrevented || !sighting.checkValidity()) return;
+      event.preventDefault();
+      place();
+      after.hidden = true;
+      view.hidden = true;
+      callView.hidden = false;
+      tell('sending', words.sending);
+      window.scrollTo(0, 0);
+      callView.querySelector('h1')?.focus({ preventScroll: true });
+      // The number changes without being read out each time.
+      const part = document.createElement('span');
+      part.setAttribute('aria-hidden', 'true');
+      const { how, id, response } = await deliver(sighting, (done) => {
+        part.textContent = percent(done);
+        if (!part.isConnected) status.append(' ', part);
+      });
+      unlock(sighting);
+      if (how === 'sent') sent(response);
+      else if (how === 'refused') refused(response);
+      else if (how === 'signin') window.location.assign(response.url);
+      else if (how === 'failed') HTMLFormElement.prototype.submit.call(sighting);
+      else {
+        keptId = id;
+        tell('kept', words.kept);
+        show('', (await all().catch(() => null))?.length ?? 1);
+      }
+    });
+  }
+
   for (const form of document.querySelectorAll('form[data-offline]')) {
+    if (callsAtOnce && form === sighting) continue;
     form.addEventListener('submit', async (event) => {
       if (event.defaultPrevented || !form.checkValidity()) return;
       event.preventDefault();
-      const fields = entries(form);
-      const unlock = () => {
+      form.querySelector(':scope > .error')?.remove();
+      const { how, response } = await deliver(form, (done) => {
         for (const button of form.querySelectorAll('[data-picker-submit]')) {
-          button.disabled = false;
-          if (button.dataset.label) button.textContent = button.dataset.label;
+          button.textContent = tr ? `Gönderiliyor… ${percent(done)}` : `Sending… ${percent(done)}`;
         }
-      };
-      const response = await post(form.action, fields).catch(() => null);
-      if (response && accepted(response)) {
+      });
+      if (how === 'sent' || how === 'signin') {
         window.location.assign(response.url);
         return;
       }
-      if (response && toSignIn(response)) {
-        // Signed out: keep it, sign in, and it is sent from the next page.
-        await add({ action: form.action, fields, saved_at: Date.now() }).catch(() => {});
-        window.location.assign(response.url);
-        return;
-      }
-      if (response && !transient(response)) {
-        // The server answered but said no: send it the ordinary way to show its reason.
+      const reason = how === 'refused' ? reasonOf(response) : '';
+      if (how === 'failed' || (how === 'refused' && !reason)) {
+        // The ordinary way, which at least shows the server's or the browser's error.
         HTMLFormElement.prototype.submit.call(form);
         return;
       }
-      // No answer, or server trouble: keep it on the phone and send it later.
-      try {
-        await add({ action: form.action, fields, saved_at: Date.now() });
-        unlock();
-        form.reset();
-        for (const input of form.querySelectorAll('input[type=file]')) {
-          input.dispatchEvent(new Event('change'));
-        }
-        show(say.kept, (await all())?.length ?? 1);
-        announce(
-          tr
-            ? 'Çevrimdışı kuyruğa alındı; internet gelince gönderilecek.'
-            : 'Saved offline; will sync when online.',
-        );
-        banner.scrollIntoView({ block: 'center' });
-      } catch {
-        // Can't keep it here either: the ordinary way, which at least shows the browser's error.
-        HTMLFormElement.prototype.submit.call(form);
+      unlock(form);
+      if (how === 'refused') {
+        const line = document.createElement('p');
+        line.className = 'error';
+        line.setAttribute('role', 'alert');
+        line.textContent = reason;
+        form.prepend(line);
+        return;
       }
+      form.reset();
+      for (const input of form.querySelectorAll('input[type=file]')) {
+        input.dispatchEvent(new Event('change'));
+      }
+      show(say.kept, (await all().catch(() => null))?.length ?? 1);
+      announce(
+        tr
+          ? 'Çevrimdışı kuyruğa alındı; internet gelince gönderilecek.'
+          : 'Saved offline; will sync when online.',
+      );
+      banner.scrollIntoView({ block: 'center' });
     });
   }
 
@@ -1328,4 +1513,134 @@
     for (const r of radios) r.addEventListener('change', sync);
     sync();
   }
+})();
+
+// Emanet Saha: the addresses of a vehicle being looked for. How far each one is and which ones the
+// agent has already looked at are worked out and kept on the phone only; an address is remembered
+// as a short number, never as text, and forgotten after a week.
+(() => {
+  const list = document.querySelector('[data-places]');
+  if (!list) return;
+  const tr = document.documentElement.lang === 'tr';
+  const cards = Array.from(list.querySelectorAll(':scope > [data-place]'));
+  const KEY = 'emanet.looked';
+  const WEEK = 7 * 86_400_000;
+  const shortNumber = (text) => {
+    let n = 5381;
+    for (const ch of text) n = ((n * 33) ^ ch.codePointAt(0)) >>> 0;
+    return n.toString(36);
+  };
+  let looked = {};
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(KEY) ?? '{}');
+    looked = Object.fromEntries(
+      Object.entries(kept).filter(([, at]) => typeof at === 'number' && Date.now() - at < WEEK),
+    );
+  } catch {
+    // Nothing remembered.
+  }
+  const save = () => {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(looked));
+    } catch {
+      // Private mode: remembered until the page closes.
+    }
+  };
+  save();
+  const metres = new Map();
+  const key = (card) => `${list.dataset.places}:${shortNumber(card.dataset.place)}`;
+  // Not looked at first, then the nearest, then as the creditor listed them.
+  const order = () => {
+    const far = (card) => metres.get(card) ?? Number.MAX_VALUE;
+    const sorted = [...cards].sort(
+      (a, b) =>
+        Number(Boolean(looked[key(a)])) - Number(Boolean(looked[key(b)])) ||
+        far(a) - far(b) ||
+        cards.indexOf(a) - cards.indexOf(b),
+    );
+    for (const card of sorted) list.append(card);
+  };
+  const everywhere = document.querySelector('[data-all-looked]');
+  const paint = () => {
+    for (const card of cards) {
+      const at = looked[key(card)];
+      const button = card.querySelector('[data-looked]');
+      card.classList.toggle('is-looked', Boolean(at));
+      button.setAttribute('aria-pressed', String(Boolean(at)));
+      const time =
+        at &&
+        new Date(at).toLocaleString(tr ? 'tr-TR' : 'en-GB', {
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      button.querySelector('[data-looked-text]').textContent = at
+        ? tr
+          ? `Bakıldı: ${time} · Geri al`
+          : `Looked: ${time} · Undo`
+        : tr
+          ? 'Baktım, burada yok'
+          : 'I looked, it isn’t here';
+    }
+    if (everywhere) everywhere.hidden = !cards.every((card) => looked[key(card)]);
+  };
+  for (const card of cards) {
+    const button = card.querySelector('[data-looked]');
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const { [key(card)]: before, ...rest } = looked;
+      looked = before ? rest : { ...looked, [key(card)]: Date.now() };
+      save();
+      paint();
+      order();
+      button.focus({ preventScroll: true });
+    });
+  }
+  paint();
+  order();
+
+  const located = cards.filter((card) => card.dataset.lat);
+  if (!located.length || !('geolocation' in navigator)) return;
+  const box = document.querySelector('[data-nearest]');
+  const status = box?.querySelector('[data-nearest-status]');
+  const measure = (asked) =>
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const rad = Math.PI / 180;
+        for (const card of located) {
+          const lat = Number(card.dataset.lat);
+          const x =
+            (Number(card.dataset.lng) - coords.longitude) *
+            rad *
+            Math.cos(((lat + coords.latitude) / 2) * rad);
+          const y = (lat - coords.latitude) * rad;
+          const away = Math.hypot(x, y) * 6_371_000;
+          metres.set(card, away);
+          const label = card.querySelector('[data-distance]');
+          label.textContent =
+            away < 950
+              ? `${Math.max(50, Math.round(away / 50) * 50)} m`
+              : `${(away / 1000).toLocaleString(tr ? 'tr-TR' : 'en-GB', { maximumFractionDigits: away < 10_000 ? 1 : 0 })} km`;
+          label.hidden = false;
+        }
+        if (box) box.hidden = true;
+        order();
+      },
+      () => {
+        if (asked && status)
+          status.textContent = tr
+            ? 'Konum alınamadı. Bu site için konuma izin verin.'
+            : 'No location. Allow location for this site.';
+      },
+      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
+    );
+  // Asked only when the agent wants it; done by itself where location is already allowed.
+  if (box) box.hidden = false;
+  box?.querySelector('[data-nearest-ask]')?.addEventListener('click', () => measure(true));
+  navigator.permissions
+    ?.query({ name: 'geolocation' })
+    .then((permission) => {
+      if (permission.state === 'granted') measure(false);
+    })
+    .catch(() => {});
 })();

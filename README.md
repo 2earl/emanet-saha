@@ -21,10 +21,11 @@ keeps only sign-in transactions and sessions. Sign-in is [login.2earl.com](https
 | Join | `/apply` | Name as on the ID card, city, mobile, IBAN in their own name, tax profile; accept the rules; send. |
 | Identity | `/status` | 2earl staff call for a short video check with the ID card, check the IBAN, and activate the agent in Emanet Merkez. A vendor NFC + liveness check comes with the native app (core DESIGN §10, P6). |
 | Find | `/hunts` | Vehicles in a city, with what the agent earns. Claiming one holds it for the configured hours. |
-| Look | `/claims/:id` | Places at street level, with links to Google and Apple Maps. Give it up, or report a sighting. |
-| Sighting | `/claims/:id/found` | One photo in the app, with the phone's location (`public/app.js`) or else the photo's GPS. |
-| Police | `/claims/:id/call` | Call 112, what to say, how to behave. |
-| Custody | `/claims/:id` | Tow report, police report (if any), custodian's receipt, the vehicle in the car park. The receipt puts the delivery in Merkez's review queue. |
+| Look | `/claims/:id` | Places at street level with directions, nearest first, and "I looked, it isn't here" (distances and looked-at marks stay on the phone). |
+| Sighting | `/claims/:id/found` | Compare the plate, one photo in the app, with the phone's location (`public/app.js`) or else the photo's GPS. The 112 screen comes up as the photo is sent; without a connection the photo waits on the phone. |
+| Police | `/claims/:id/call` | Call 112, what to say (plate, vehicle, place), how to behave. |
+| It left | `/claims/:id/found?again=1` | A vehicle that drove off, or that the police didn't take, can be reported again or given up, until the receipt is with staff. |
+| Custody | `/claims/:id` | One document at a time: tow report, police report (if any), the vehicle in the car park, and last the custodian's receipt, which puts the delivery in Merkez's review queue. |
 | Paid | `/earnings` | Owed and paid amounts, to a checked IBAN. |
 
 Photos: JPEG, PNG, WebP or HEIC up to 15 MB; their SHA-256 is unique across Emanet, so a photo

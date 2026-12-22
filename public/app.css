@@ -678,10 +678,6 @@ ol.rules {
   padding: 1rem;
 }
 
-.script p {
-  margin: 0.25rem 0;
-}
-
 fieldset {
   border: 1px solid var(--rule);
   padding: 0.75rem 1rem;
@@ -3949,73 +3945,6 @@ input[type='file']::file-selector-button {
 
 /* ---- Saha: the head of a vehicle's page, and where it is on its way ---------------------------- */
 
-.claim-head {
-  display: grid;
-  gap: 0.5rem;
-  padding: 1.125rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.claim-head-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.claim-head h1 {
-  margin: 0.25rem 0 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-}
-
-.claim-head .hint {
-  margin: 0;
-}
-
-.stepper {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.stepper ol {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stepper li {
-  height: 0.375rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-}
-
-.stepper li.done {
-  background: var(--good);
-}
-
-.stepper li.now {
-  background: var(--action);
-}
-
-.stepper-now {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.stepper-now strong {
-  color: var(--fg);
-}
-
 /* How you are paid: the choices line up with the fields around them. */
 fieldset label:has(> input[type='radio']) {
   display: flex;
@@ -5159,58 +5088,6 @@ thead th {
   pointer-events: none;
 }
 
-/* Thumb-zone docked CTA on active vehicle claim */
-.claim-dock {
-  margin: 1.25rem 0;
-  padding: 1rem 1.125rem;
-  border: 1px solid var(--rule);
-  border-left: 4px solid var(--vermilion);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.claim-dock h2 {
-  margin: 0 0 0.65rem;
-  font-size: 1.05rem;
-}
-
-.claim-dock p {
-  margin: 0;
-}
-
-.claim-dock .button {
-  width: 100%;
-  min-height: 3.25rem;
-  font-size: 1.05rem;
-}
-
-@media (max-width: 63.99rem) {
-  body.saha.has-tabs .claim-dock {
-    position: sticky;
-    bottom: calc(4.35rem + env(safe-area-inset-bottom));
-    z-index: 15;
-    background: color-mix(in srgb, var(--surface) 95%, transparent);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-  }
-}
-
-/* Call 112 roadside script clarity */
-.call-plate-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin: 0 0 1rem;
-}
-
-.panel.script {
-  border-left: 4px solid var(--action);
-  font-size: 1.0625rem;
-  line-height: 1.55;
-}
-
 /* Modal scrolling & reduced-motion safety */
 dialog:modal {
   overscroll-behavior: contain;
@@ -5472,36 +5349,6 @@ button[type='submit']:not(.link) {
 .button:active,
 button[type='submit']:not(.link):active {
   transform: scale(0.985);
-}
-
-/* Floating frosted claim dock above bottom nav */
-.claim-dock {
-  border: 1px solid color-mix(in srgb, var(--action) 28%, var(--rule));
-  border-left: 4px solid var(--action);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-@media (max-width: 63.99rem) {
-  body.saha.has-tabs .claim-dock {
-    bottom: calc(4.75rem + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
-    backdrop-filter: blur(16px) saturate(1.5);
-  }
-}
-
-/* High-contrast roadside 112 script card */
-.panel.script {
-  border: 1px solid color-mix(in srgb, var(--action) 34%, var(--rule));
-  border-left: 4px solid var(--action);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--fg);
-  font-size: 1.075rem;
-  line-height: 1.6;
 }
 
 /* Pill hunts filter & live match-count badge */
@@ -5861,47 +5708,6 @@ button[type='submit']:not(.link):active {
 .countdown-text.is-urgent {
   color: var(--alert);
   font-weight: 600;
-}
-
-/* Roadside 3-step micro-banner & GPS/EXIF clarity box on /claims/:id/found */
-.found-steps {
-  list-style: none;
-  margin: 0 0 1.25rem;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.found-steps li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  padding: 0.55rem 0.5rem;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-.found-steps li.now {
-  border-color: color-mix(in srgb, var(--action) 45%, var(--rule));
-  background: var(--brand-tint);
-  color: var(--fg);
-}
-
-.found-steps li .icon {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-}
-
-.found-steps li.now .icon {
-  color: var(--action);
 }
 
 .location-box {
@@ -6771,5 +6577,721 @@ button.copy-icon.copied .icon + .icon {
     padding-inline: 0.625rem;
     font-size: 1rem;
     letter-spacing: 0;
+  }
+}
+
+/* ==================================================================================================
+ * Capturing a vehicle (/claims/:id, /found, /call), 2026-12-22. One step at a time: on a phone in
+ * one column with the next step under the thumb, on a laptop beside the vehicle's card.
+ * ================================================================================================== */
+
+/* A column, not a grid, on a phone: a sticky grid item can't leave its own row. */
+.capture {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.capture > *,
+.capture-head > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.capture h2,
+.call-now h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.capture-head,
+.capture-police,
+.capture-dock {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.capture-head h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+.capture .hint {
+  margin: 0;
+}
+
+.capture-police > *,
+.capture-dock > * {
+  margin: 0;
+}
+
+/* Where the vehicle is on its way: a bar and a word for each stage. */
+.stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li {
+  padding-top: 0.375rem;
+  border-top: 0.25rem solid var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.stages li.done {
+  border-top-color: var(--good);
+}
+
+.stages li.now {
+  border-top-color: var(--action);
+  color: var(--fg);
+  font-weight: 700;
+}
+
+/* Addresses, each with its way there and whether the agent has looked. */
+.capture-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.capture-main > * {
+  margin: 0;
+}
+
+.capture .confidential {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.capture .confidential > * {
+  margin: 0;
+}
+
+.capture .confidential > .hint {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.capture .confidential > .hint .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.capture .watermark {
+  z-index: 1;
+}
+
+.capture ul.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.capture .place {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1rem 1.125rem 0;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.capture .place > * {
+  margin: 0;
+}
+
+.place-kind {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.place-distance {
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-address {
+  display: grid;
+}
+
+.place-address strong {
+  font-size: 1.0625rem;
+}
+
+.place-note {
+  display: flex;
+  gap: 0.375rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.place-note .icon {
+  flex: none;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  margin-top: 0.2rem;
+}
+
+.capture .place-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.capture .place-actions .button {
+  white-space: nowrap;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.9375rem;
+}
+
+.capture .place-actions .button.quiet {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.capture .place-actions .copy-icon {
+  margin-inline-start: auto;
+}
+
+.shell .capture button.place-looked {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: calc(100% + 2.25rem);
+  min-height: 3rem;
+  margin: 0.25rem -1.125rem 0;
+  padding: 0.5rem 1.125rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 13px 13px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.shell .capture button.place-looked[hidden] {
+  display: none;
+}
+
+.capture .place:has(> .place-looked[hidden]) {
+  padding-bottom: 1rem;
+}
+
+.shell .capture button.place-looked:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.place-looked .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.capture .place.is-looked {
+  background: var(--surface-2);
+}
+
+.capture .place.is-looked .place-address strong {
+  font-weight: 500;
+}
+
+.is-looked .place-looked .icon {
+  color: var(--good);
+}
+
+/* The next step: under the thumb on a phone, beside the addresses on a laptop. */
+.capture-dock .button {
+  width: 100%;
+  min-height: 3.5rem;
+  justify-content: center;
+  font-size: 1.0625rem;
+}
+
+.capture-dock .hint {
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* On a phone the button alone: the addresses need the room, and the next page says the rest. */
+@media (max-width: 63.99rem) and (hover: none) {
+  .capture-dock .hint {
+    display: none;
+  }
+}
+
+.on-computer {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .on-computer {
+    display: inline;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .capture-dock {
+    position: sticky;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    z-index: 15;
+    gap: 0.375rem;
+    padding: 0.625rem;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+}
+
+/* Until the first document is in, calling again comes before the documents. */
+@media (max-width: 63.99rem) {
+  .capture.is-police .capture-main,
+  .capture.is-police .capture-more {
+    order: 1;
+  }
+}
+
+/* Things rarely needed fold away. */
+.capture-fold {
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.capture-fold > summary {
+  min-height: 3rem;
+  padding: 0.75rem 1.125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.capture-fold > :not(summary) {
+  margin: 0 1.125rem 0.875rem;
+}
+
+.capture-fold h3 {
+  font-size: 1rem;
+}
+
+.capture-fold .button,
+.capture-police .button {
+  text-align: start;
+}
+
+/* Documents: one open at a time. */
+.tasks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+}
+
+.tasks {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.task.now {
+  border-color: var(--action);
+  box-shadow: var(--shadow-card);
+}
+
+.task-mark {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.task.now .task-mark {
+  background: var(--action);
+  color: var(--action-fg);
+}
+
+.task.done .task-mark {
+  background: var(--good);
+  color: var(--on-status);
+}
+
+.task-mark .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.task-body {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.task-body > * {
+  margin: 0;
+}
+
+.task h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+.task h3 .hint {
+  font-weight: 400;
+}
+
+.task-done {
+  color: var(--good);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.task details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.task summary {
+  display: inline-block;
+  min-height: 2.25rem;
+  padding: 0.25rem 0;
+  color: var(--link);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.task summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The task's heading already names the photo. */
+.task .picker > .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.task form {
+  margin-top: 0.5rem;
+}
+
+.capture-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  background: var(--good-tint);
+}
+
+.capture-check > .icon {
+  color: var(--good);
+}
+
+.capture-check p {
+  margin: 0.375rem 0 0;
+}
+
+/* Reporting: the plate to compare, one wide camera button, then the photo at full width. */
+.sight,
+.call-now {
+  display: grid;
+  gap: 1.125rem;
+  max-width: 38rem;
+}
+
+.sight[hidden],
+.call-now[hidden],
+.after-call[hidden],
+.send-status[hidden] {
+  display: none;
+}
+
+.sight > *,
+.call-now > *,
+.call-now section > * {
+  margin: 0;
+}
+
+.sight-compare {
+  display: grid;
+  justify-items: center;
+  gap: 0.625rem;
+  padding: 1.125rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.sight-compare > * {
+  margin: 0;
+}
+
+.sight-compare h1 {
+  font-size: 1.25rem;
+}
+
+.sight-compare .plate.large {
+  font-size: 2.125rem;
+}
+
+.picker-large,
+.picker-large .camera,
+.picker-large .picked {
+  width: 100%;
+}
+
+.picker-large .camera .button {
+  width: 100%;
+  min-height: 3.75rem;
+  justify-content: center;
+  font-size: 1.125rem;
+}
+
+.picker-large .picked li {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.picker-large .picked canvas {
+  width: 100%;
+  height: auto;
+  max-height: 24rem;
+  object-fit: contain;
+}
+
+.picker-large .picked:not([hidden]) + .camera .button {
+  min-height: 3rem;
+  font-size: 1rem;
+}
+
+.location-box button {
+  margin-top: 0.5rem;
+}
+
+.location-box button[hidden] {
+  display: none;
+}
+
+.sight-send button {
+  width: 100%;
+  min-height: 3.75rem;
+  font-size: 1.125rem;
+}
+
+/* The call: the button first, then the words, piece by piece. */
+.call-now h1 {
+  font-size: 1.5rem;
+}
+
+.call-now h1:focus {
+  outline: none;
+}
+
+.call-now .button.call {
+  width: 100%;
+  justify-content: center;
+}
+
+.send-status {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--info-tint);
+  font-weight: 600;
+}
+
+.send-status.is-sent {
+  background: var(--good-tint);
+}
+
+.send-status.is-kept {
+  background: var(--wait-tint);
+}
+
+.send-status.is-refused {
+  border-color: var(--alert);
+  background: var(--alert-tint);
+}
+
+.send-status button {
+  display: block;
+  margin: 0.625rem 0 0;
+}
+
+.panel.say {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.say-line {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.say dl {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.say dl > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.say dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.say dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.say dd p {
+  margin: 0;
+  font-weight: 400;
+}
+
+.say dd p + p {
+  margin-top: 0.375rem;
+}
+
+.wait-rules {
+  display: grid;
+  gap: 0.375rem;
+  padding-inline-start: 1.25rem;
+}
+
+.call-now section > h2 + * {
+  margin-top: 0.5rem;
+}
+
+.after-call {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.after-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.after-choice:hover {
+  border-color: var(--field);
+}
+
+.after-choice > span {
+  display: grid;
+}
+
+.after-choice > .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted);
+}
+
+@media (min-width: 64rem) {
+  .capture {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    grid-template-rows: auto auto 1fr;
+    gap: 1rem 1.25rem;
+  }
+
+  .capture-main {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .capture-head,
+  .capture-dock,
+  .capture-police,
+  .capture-more {
+    grid-column: 2;
+  }
+}
+
+/* The line about waiting uploads takes no room while it is empty. */
+.shell main > .offline-queue[hidden] + * {
+  margin-top: 0;
+}
+
+/* On a narrow phone the name gives way to how many uploads wait; the mark stays. */
+@media (max-width: 30rem) {
+  .saha .rail:has(> .net-pill:not([hidden])) .brand > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
