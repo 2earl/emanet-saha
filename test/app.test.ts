@@ -485,7 +485,7 @@ describe('finding a vehicle', () => {
     );
     expect(receipt.status).toBe(303);
     const after = await (await request(`/claims/${id}`, { headers: { Cookie: cookie } })).text();
-    expect(after).toContain('Staff are checking your evidence');
+    expect(after).toContain('Emanet is checking your documents');
     // Not a photo, and not a kind an agent uploads here.
     const text = await upload(
       `/claims/${id}/evidence`,
@@ -500,6 +500,58 @@ describe('finding a vehicle', () => {
       (await upload(`/claims/${id}/evidence`, cookie, { kind: 'scene' }, { photo: photo(7) }))
         .status,
     ).toBe(422);
+  });
+
+  it('asks for one document at a time, the receipt last', async () => {
+    const cookie = await signIn('active-1');
+    const id = await claimed(cookie);
+    await upload(`/claims/${id}/found`, cookie, { lat: '38.4', lng: '27.1' }, { photo: photo(40) });
+    const now = async () => {
+      const page = await (await request(`/claims/${id}`, { headers: { Cookie: cookie } })).text();
+      return [...page.matchAll(/<li class="task now"[\s\S]*?name="kind" value="(\w+)"/g)].map(
+        (m) => m[1],
+      );
+    };
+    for (const [salt, kind] of ['tow_report', 'yediemin_vehicle', 'yediemin_receipt'].entries()) {
+      expect(await now()).toEqual([kind]);
+      await upload(`/claims/${id}/evidence`, cookie, { kind }, { photo: photo(41 + salt) });
+    }
+    expect(await now()).toEqual([]);
+    // With staff now: it can't be reported again or given up.
+    const again = await request(`/claims/${id}/found?again=1`, { headers: { Cookie: cookie } });
+    expect(again.headers.get('Location')).toBe(`/claims/${id}`);
+    expect((await post(`/claims/${id}/release`, cookie)).headers.get('Location')).toBe(
+      `/claims/${id}`,
+    );
+    expect(await callsOf('release')).toEqual([]);
+  });
+
+  it('lets a vehicle that left be reported again or given up', async () => {
+    const cookie = await signIn('active-1');
+    const id = await claimed(cookie);
+    const at = { lat: '38.4602', lng: '27.1106' };
+    await upload(`/claims/${id}/found`, cookie, at, { photo: photo(50) });
+    const call = await (
+      await request(`/claims/${id}/call`, { headers: { Cookie: cookie } })
+    ).text();
+    // The known address the agent stands beside, to say to the police.
+    expect(call).toMatch(/data-where>[\s\S]*Gizli Sk\. No:7 D:3, Karşıyaka/);
+    const gone = await request(`/claims/${id}?gone=1`, { headers: { Cookie: cookie } });
+    expect(await gone.text()).toContain('id="gone" open');
+    const plain = await request(`/claims/${id}/found`, { headers: { Cookie: cookie } });
+    expect(plain.status).toBe(302);
+    const again = await request(`/claims/${id}/found?again=1`, { headers: { Cookie: cookie } });
+    expect(again.status).toBe(200);
+    await upload(`/claims/${id}/found`, cookie, { lat: '38.5', lng: '27.2' }, { photo: photo(51) });
+    expect(await callsOf('sighting')).toHaveLength(2);
+    const far = await (await request(`/claims/${id}/call`, { headers: { Cookie: cookie } })).text();
+    expect(far).not.toContain('Gizli Sk.');
+    expect((await post(`/claims/${id}/release`, cookie)).headers.get('Location')).toBe(
+      '/claims?done=released',
+    );
+    // An ended claim's page leads to My work, which says how it ended.
+    const ended = await request(`/claims/${id}`, { headers: { Cookie: cookie } });
+    expect(ended.headers.get('Location')).toBe('/claims');
   });
 
   it('asks again for the scene photo when the sighting’s own wasn’t stored', async () => {
@@ -547,7 +599,7 @@ describe('finding a vehicle', () => {
     const id = await claimed(cookie);
     const page = await (await request(`/claims/${id}`, { headers: { Cookie: cookie } })).text();
     expect(page).toMatch(/\d+ (h \d+ min|min) left/);
-    expect(page).toContain('<details class="giveup"');
+    expect(page).toContain('<details class="capture-fold capture-more"');
     expect(page).toContain('Yes, give it up');
     const mine = await (await request('/claims', { headers: { Cookie: cookie } })).text();
     expect(mine).toMatch(/\d+ (h \d+ min|min) left/);
@@ -1065,19 +1117,20 @@ describe('field-ready UX and strict CSP compliance', () => {
 
     const claimHtml = await (await request(claimPath, { headers: { Cookie: cookie } })).text();
     expect(claimHtml).toContain('Copy plate');
-    expect(claimHtml).toContain('class="links place-actions"');
+    expect(claimHtml).toContain('class="place-actions"');
 
     // Invalid evidence kind returns the localized invalid_kind message
     const badKind = await post(`${claimPath}/evidence`, cookie, { kind: 'bogus' });
     expect(badKind.status).toBe(422);
     expect(await badKind.text()).toContain('Choose which document the photo shows.');
 
-    // Sighting page shows 3-step micro-banner and GPS/EXIF location box
+    // Sighting page: the plate to compare, the location box, and the call ready behind it
     const foundHtml = await (
       await request(`${claimPath}/found`, { headers: { Cookie: cookie } })
     ).text();
-    expect(foundHtml).toContain('class="found-steps"');
+    expect(foundHtml).toContain('class="sight-compare"');
     expect(foundHtml).toContain('class="location-box" data-location-box');
+    expect(foundHtml).toMatch(/data-call hidden>[\s\S]*href="tel:112"/);
     expect(foundHtml).not.toMatch(/\sstyle="/);
   });
 });

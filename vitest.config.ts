@@ -352,7 +352,7 @@ export class FieldApi extends WorkerEntrypoint {
     return ok({ claim: { id: c.id, vehicle_id: c.vehicle_id, state: c.state, claimed_at: c.claimed_at, expires_at: c.expires_at },
       plate: '35KL789', make: 'Toyota', model: 'Corolla', year: 2021, colour: 'Beyaz',
       places: [{ kind: 'owner_home', address: 'Gizli Sk. No:7 D:3', district: 'Karşıyaka', city: 'İzmir',
-        lat: null, lng: null, note: 'Mavi kapı', attributes: {} }] });
+        lat: 38.4602, lng: 27.1105, note: 'Mavi kapı', attributes: {} }], earn_kurus: 600000, sighting: c.sighting ?? null });
   }
   async sighting(id, claimId, sighting) {
     log('sighting', [id, claimId, sighting]);
@@ -363,6 +363,7 @@ export class FieldApi extends WorkerEntrypoint {
       return ok({ id: c.id, vehicle_id: c.vehicle_id, state: c.state, claimed_at: c.claimed_at, expires_at: c.expires_at, repeated: true });
     }
     c.state = 'reporting';
+    c.sighting = { lat: sighting.lat, lng: sighting.lng, accuracy_m: sighting.accuracy_m ?? null, taken_at: sighting.taken_at };
     return ok({ id: c.id, vehicle_id: c.vehicle_id, state: c.state, claimed_at: c.claimed_at, expires_at: c.expires_at });
   }
   async evidence(id, claimId, e) {

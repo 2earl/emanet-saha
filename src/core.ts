@@ -131,6 +131,10 @@ export interface ClaimDetails {
   model: string;
   year: number | null;
   colour: string | null;
+  /** What the agent earns for it; absent before core sends it. */
+  earn_kurus?: number | null;
+  /** The last sighting reported on this claim; absent before core sends it. */
+  sighting?: { lat: number; lng: number; accuracy_m: number | null; taken_at: number } | null;
   places: Place[];
 }
 

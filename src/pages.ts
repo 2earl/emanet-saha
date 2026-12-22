@@ -1198,40 +1198,53 @@ export function hunts(
 
 // ---- One claim -------------------------------------------------------------------------------------
 
-const PLACE_KIND: Record<string, string> = {
-  owner_home: 'Home address',
-  work: 'Work address',
-  last_seen: 'Last seen',
-  other: 'Other',
+const PLACE_KIND: Record<string, [string, string]> = {
+  owner_home: ['Home address', 'Ev adresi'],
+  work: ['Work address', 'İş adresi'],
+  last_seen: ['Last seen', 'En son görüldüğü yer'],
+  other: ['Other', 'Diğer'],
 };
 
-/** The steps after the police have come, in order; the police report is optional. */
+/**
+ * The documents after the police have come, in the order an agent gets them; the police report is
+ * optional. The receipt is last because it sends the delivery to staff: everything else should be
+ * there by then.
+ */
 export const STEPS: readonly {
   kind: EvidenceKind;
-  label: string;
-  hint: string;
+  label: [string, string];
+  hint: [string, string];
   optional?: boolean;
 }[] = [
   {
     kind: 'tow_report',
-    label: 'Tow truck report',
-    hint: 'The report the tow truck driver gives when the vehicle is loaded.',
+    label: ['Tow truck report', 'Çekici tutanağı'],
+    hint: [
+      'The driver gives it when the vehicle is loaded. All four corners in the photo, the text readable.',
+      'Araç yüklenirken çekici sürücüsü verir. Dört köşesi de fotoğrafta olsun, yazılar okunsun.',
+    ],
   },
   {
     kind: 'police_report',
-    label: 'Police report',
-    hint: 'If the police gave you one.',
+    label: ['Police report', 'Polis tutanağı'],
+    hint: ['Only if the police gave you one.', 'Yalnızca polis size verdiyse.'],
     optional: true,
   },
   {
-    kind: 'yediemin_receipt',
-    label: 'Custodian’s receipt',
-    hint: 'The custodian car park’s receipt with the plate and chassis number. Staff check it before you are paid.',
+    kind: 'yediemin_vehicle',
+    label: ['The vehicle in the car park', 'Otoparktaki araç'],
+    hint: [
+      'The vehicle inside the custodian car park, with its plate readable.',
+      'Araç yediemin otoparkının içinde, plakası okunur şekilde.',
+    ],
   },
   {
-    kind: 'yediemin_vehicle',
-    label: 'The vehicle in the car park',
-    hint: 'A photo of the vehicle inside the custodian car park, with its plate visible.',
+    kind: 'yediemin_receipt',
+    label: ['Custodian’s receipt', 'Yediemin teslim tutanağı'],
+    hint: [
+      'It must show the plate and chassis number. Sending it starts the check for your payment.',
+      'Plaka ve şasi numarası görünmeli. Bunu gönderince ödemeniz için kontrol başlar.',
+    ],
   },
 ];
 
@@ -1253,6 +1266,8 @@ function picker(o: {
   accept: string;
   maxBytes: number;
   hint?: string;
+  /** The photo is the page's one task: a wide target, then the photo at full width. */
+  large?: boolean;
 }): string {
   const [glyph, en, tr]: [IconName, string, string] =
     o.kind === 'photo'
@@ -1268,7 +1283,7 @@ function picker(o: {
   ]
     .filter(Boolean)
     .join(' ');
-  return `<div class="picker" data-picker="${o.kind}" data-max-bytes="${String(o.maxBytes)}"${o.kind === 'files' ? ` data-max-files="${String(MAX_FILES)}"` : ''}>
+  return `<div class="picker${o.large ? ' picker-large' : ''}" data-picker="${o.kind}" data-max-bytes="${String(o.maxBytes)}"${o.kind === 'files' ? ` data-max-files="${String(MAX_FILES)}"` : ''}>
     <span class="label" id="${o.id}">${o.label}</span>
     <ul class="picked" data-picked hidden translate="no"></ul>
     <label class="camera"><input ${input}><span class="button${o.kind === 'files' ? ' secondary' : ''}" id="${o.id}-pick" data-pick translate="no">${icon(glyph)} ${esc(L(en, tr))}</span></label>
@@ -1277,7 +1292,7 @@ function picker(o: {
 }
 
 /** A photo taken here, in the app: one, at most 15 MB. */
-const photoInput = (id: string, label: string) =>
+const photoInput = (id: string, label: string, large = false) =>
   picker({
     kind: 'photo',
     id,
@@ -1285,6 +1300,7 @@ const photoInput = (id: string, label: string) =>
     label,
     accept: 'image/*',
     maxBytes: MAX_PHOTO_BYTES,
+    large,
   });
 
 /** A document: the e-Devlet PDF, or a photo of a paper one. */
@@ -1302,30 +1318,116 @@ function uploadForm(claimId: string, kind: EvidenceKind, label: string): string 
   return `<form method="post" action="/claims/${attr(claimId)}/evidence" enctype="multipart/form-data" class="stack upload" data-offline>
     <input type="hidden" name="kind" value="${kind}">
     ${photoInput(`pick-${kind}`, label)}
-    <div><button type="submit" data-picker-submit>Upload</button></div>
+    <div><button type="submit" data-picker-submit>${esc(L('Upload', 'Yükle'))}</button></div>
   </form>`;
 }
 
-/** Where a claim is in its life, shown on every claim page: done, now, still to come. */
-function claimStages(state: 'searching' | 'reporting', underReview: boolean): string {
-  const now = state === 'searching' ? 0 : underReview ? 3 : 2;
+/** Where a claim is in its life, shown on every page of it: done, now, still to come. */
+type Stage = 'look' | 'police' | 'documents' | 'check';
+
+function claimStages(stage: Stage): string {
   const names: [string, string][] = [
     ['Look', 'Ara'],
-    ['Seen, 112 called', 'Görüldü, 112 arandı'],
+    ['112', '112'],
     ['Documents', 'Belgeler'],
-    ['2earl checks', '2earl kontrol eder'],
+    ['Check', 'Kontrol'],
     ['Paid', 'Ödeme'],
   ];
-  const steps = names
+  const now = (['look', 'police', 'documents', 'check'] as const).indexOf(stage);
+  return `<ol class="stages" translate="no" aria-label="${attr(L('Where this vehicle is', 'Bu araç hangi aşamada'))}">${names
     .map(
       ([en, tr], i) =>
-        `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"${i === now ? ' aria-current="step"' : ''}><span class="visually-hidden">${esc(L(en, tr))}</span></li>`,
+        `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"${i === now ? ' aria-current="step"' : ''}><span>${esc(L(en, tr))}</span></li>`,
     )
-    .join('');
-  const current = names[now] ?? names[0] ?? ['', ''];
-  return `<div class="stepper" translate="no"><ol translate="no" aria-label="${attr(L('Where this vehicle is', 'Bu araç hangi aşamada'))}">${steps}</ol>
-    <p class="stepper-now">${esc(L(`Step ${String(now + 1)} of ${String(names.length)}`, `${String(names.length)} adımdan ${String(now + 1)}.`))} · <strong>${esc(L(current[0], current[1]))}</strong></p></div>`;
+    .join('')}</ol>`;
 }
+
+const stageOf = (c: ClaimDetails['claim'], mine: MyClaim | undefined): Stage =>
+  c.state === 'searching'
+    ? 'look'
+    : mine?.under_review
+      ? 'check'
+      : mine?.evidence.some((kind) => kind !== 'scene')
+        ? 'documents'
+        : 'police';
+
+const vehicleName = (d: ClaimDetails) => [d.make, d.model].filter(Boolean).join(' ');
+
+/** The vehicle in one card: its plate, what it looks like, what it pays, the time left. */
+function vehicleCard(d: ClaimDetails, mine: MyClaim | undefined, now: number): string {
+  const c = d.claim;
+  const look = [d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · ');
+  const checking = mine?.under_review === true;
+  return `<section class="capture-head">
+      <div class="plate-group">${plate(d.plate, 'large')}${copyPlate(d.plate)}</div>
+      <div class="hunt-mid">
+        <div>
+          <h1>${esc(vehicleName(d))}</h1>
+          ${look ? `<p class="hint">${esc(look)}</p>` : ''}
+        </div>
+        ${typeof d.earn_kurus === 'number' ? `<p class="hunt-earn"><span class="hint">${esc(L('You earn', 'Kazancınız'))}</span><strong class="earn">${lira(d.earn_kurus)}</strong></p>` : ''}
+      </div>
+      ${checking ? '' : timeBar(c, now)}
+      ${claimStages(stageOf(c, mine))}
+    </section>`;
+}
+
+const mapQuery = (p: { lat: number | null; lng: number | null }, address: string) =>
+  encodeURIComponent(
+    p.lat !== null && p.lng !== null ? `${String(p.lat)},${String(p.lng)}` : address,
+  );
+
+/**
+ * One address. app.js adds how far it is and "I looked here", both worked out and kept on the
+ * phone: where an agent has been is never sent.
+ */
+function placeCard(p: ClaimDetails['places'][number]): string {
+  const area = `${p.district}, ${p.city}`;
+  const fullAddress = `${p.address}, ${area}`;
+  const q = mapQuery(p, fullAddress);
+  const [en, tr] = PLACE_KIND[p.kind] ?? [p.kind, p.kind];
+  return `<li class="place" data-place="${attr(fullAddress)}"${p.lat !== null && p.lng !== null ? ` data-lat="${String(p.lat)}" data-lng="${String(p.lng)}"` : ''}>
+      <p class="place-kind"><span>${esc(L(en, tr))}</span><span class="place-distance" data-distance hidden></span></p>
+      <p class="place-address"><strong>${esc(p.address)}</strong><span>${esc(area)}</span></p>
+      ${p.note ? `<p class="place-note">${icon('info')}<span>${esc(p.note)}</span></p>` : ''}
+      <div class="place-actions">
+        <a class="button secondary" href="https://www.google.com/maps/dir/?api=1&amp;destination=${q}" rel="noreferrer" target="_blank">${icon('pin')}<span>${esc(L('Directions', 'Yol tarifi'))}</span></a>
+        <a class="button secondary quiet" href="https://maps.apple.com/?daddr=${q}" rel="noreferrer" target="_blank">${esc(L('Apple Maps', 'Apple Haritalar'))}</a>
+        <button type="button" class="copy-icon" data-copy="${attr(fullAddress)}" aria-label="${attr(L('Copy address', 'Adresi kopyala'))}" translate="no">${icon('copy')}${icon('check')}</button>
+      </div>
+      <button type="button" class="place-looked" data-looked aria-pressed="false" hidden>${icon('check')}<span data-looked-text>${esc(L('I looked, it isn’t here', 'Baktım, burada yok'))}</span></button>
+    </li>`;
+}
+
+/** One document after the police: done, the one to do now (open), or later (folded). */
+function documentTask(
+  claimId: string,
+  step: (typeof STEPS)[number],
+  number: number,
+  state: 'done' | 'now' | 'later',
+): string {
+  const label = esc(L(...step.label));
+  const form = uploadForm(claimId, step.kind, label);
+  const body =
+    state === 'now'
+      ? `<p class="hint">${esc(L(...step.hint))}</p>${form}`
+      : `<details><summary>${esc(state === 'done' ? L('Add another photo', 'Bir fotoğraf daha ekle') : L('Upload now', 'Şimdi yükle'))}</summary>
+          <p class="hint">${esc(state === 'done' ? L('For a second page, or if the first one is blurred.', 'İkinci sayfa için ya da ilki bulanık çıktıysa.') : L(...step.hint))}</p>${form}</details>`;
+  return `<li class="task ${state}"${state === 'now' ? ' aria-current="step"' : ''}>
+      <span class="task-mark" aria-hidden="true">${state === 'done' ? icon('check') : String(number)}</span>
+      <div class="task-body">
+        <h3>${label}${step.optional && state !== 'done' ? ` <span class="hint">${esc(L('if you were given one', 'verildiyse'))}</span>` : ''}${state === 'done' ? ` <span class="task-done">${esc(L('Uploaded', 'Yüklendi'))}</span>` : ''}</h3>
+        ${body}
+      </div>
+    </li>`;
+}
+
+/** Giving the vehicle up: always behind a second step. */
+const giveUp = (claimId: string) =>
+  `<p>${esc(L('Someone else can then look for it. You can’t take it again for a while.', 'Bu durumda başka biri onu arayabilir. Bir süre onu yeniden alamazsınız.'))}</p>
+   <form method="post" action="/claims/${attr(claimId)}/release" class="actions">
+     <button class="secondary" type="submit">${esc(L('Yes, give it up', 'Evet, vazgeç'))}</button>
+   </form>`;
 
 export function claim(
   nav: Nav,
@@ -1335,135 +1437,204 @@ export function claim(
   now: number,
   errorText: string | null,
   noticeText: string | null,
+  /** Come from the call page because the vehicle left: what to do then is open. */
+  gone = false,
 ): string {
   const c = d.claim;
+  const searching = c.state === 'searching';
+  const checking = mine?.under_review === true;
   // Who was shown these addresses, and when: on every screenshot.
   const stamp = esc(`${agentId.slice(0, 8)} ${new Date(now * 1000).toISOString().slice(0, 16)} `);
-  const watermark = `<div class="watermark" aria-hidden="true" translate="no">${stamp.repeat(40)}</div>`;
-  const places = d.places
-    .map((p) => {
-      const fullAddress = `${p.address}, ${p.district}, ${p.city}`;
-      const query =
-        p.lat !== null && p.lng !== null ? `${String(p.lat)},${String(p.lng)}` : fullAddress;
-      const q = encodeURIComponent(query);
-      return `<li class="place">
-        <strong>${PLACE_KIND[p.kind] ?? data(p.kind)}</strong>
-        <p translate="no">${esc(p.address)}<br>${esc(`${p.district}, ${p.city}`)}</p>
-        ${p.note ? `<p class="hint">${data(p.note)}</p>` : ''}
-        <div class="links place-actions"><a class="button secondary map-link" href="https://www.google.com/maps/search/?api=1&amp;query=${q}" rel="noreferrer" target="_blank">${icon('pin')}<span>Google Maps</span></a><a class="button secondary map-link" href="https://maps.apple.com/?q=${q}" rel="noreferrer" target="_blank">${icon('pin')}<span>Apple Maps</span></a><button type="button" class="secondary copy-btn" data-copy="${attr(fullAddress)}">Copy</button></div>
-      </li>`;
-    })
-    .join('');
+  const located = d.places.some((p) => p.lat !== null && p.lng !== null);
+  const places = `<div class="confidential">
+      <div class="watermark" aria-hidden="true">${stamp.repeat(60)}</div>
+      <p class="hint">${icon('lock')}<span>${esc(L('Confidential. Don’t write these down or share them.', 'Gizli. Not etmeyin, paylaşmayın.'))}</span></p>
+      ${searching && located && d.places.length > 1 ? `<p data-nearest hidden><button type="button" class="secondary" data-nearest-ask>${icon('pin')}<span>${esc(L('Show the nearest first', 'En yakını başa al'))}</span></button> <span class="hint" data-nearest-status role="status"></span></p>` : ''}
+      <ul class="places"${searching ? ` data-places="${attr(c.id)}"` : ''}>${d.places.map(placeCard).join('')}</ul>
+      ${searching ? `<p class="notice" data-all-looked hidden>${esc(L('You have looked everywhere. Try again at another hour, such as early morning or late evening, or give the vehicle up.', 'Hepsine baktınız. Sabah erken ya da akşam geç gibi başka bir saatte yeniden deneyin ya da araçtan vazgeçin.'))}</p>` : ''}
+    </div>`;
+
+  const main = searching
+    ? `<section class="capture-main">
+        <h2>${esc(L('Where to look', 'Nerede aranmalı'))}</h2>
+        ${places}
+      </section>`
+    : `<section class="capture-main">
+        ${documents(c.id, mine)}
+        ${checking ? '' : `<details class="capture-fold"><summary>${esc(L('Addresses of this vehicle', 'Bu aracın adresleri'))}</summary>${places}</details>`}
+      </section>`;
+
+  const side = searching
+    ? `<div class="capture-dock">
+         <a class="button" href="/claims/${attr(c.id)}/found">${icon('camera')}<span>${esc(L('I see the vehicle', 'Aracı görüyorum'))}</span></a>
+         <p class="hint">${esc(L('One photo, then you call 112.', 'Bir fotoğraf çekin, sonra 112’yi arayın.'))} <span class="on-computer">${esc(L('Do this on your phone, beside the vehicle: open Emanet Saha there and go to My work.', 'Bunu aracın yanında, telefonunuzdan yapın: Emanet Saha’yı orada açıp İşlerim’e girin.'))}</span></p>
+       </div>
+       <details class="capture-fold capture-more"><summary>${esc(L('Give this vehicle up', 'Bu araçtan vazgeç'))}</summary>${giveUp(c.id)}</details>`
+    : checking
+      ? ''
+      : `<section class="capture-police">
+           <h2>${esc(L('Police', 'Polis'))}</h2>
+           ${d.sighting ? `<p class="hint">${esc(L('You reported it at', 'Bildirdiğiniz zaman:'))} ${clock(d.sighting.taken_at)}</p>` : ''}
+           <a class="button secondary" href="/claims/${attr(c.id)}/call">${icon('phone')}<span>${esc(L('Call 112 again', '112’yi yeniden ara'))}</span></a>
+         </section>
+         <details class="capture-fold capture-more" id="gone"${gone ? ' open' : ''}><summary>${esc(L('It left, or the police didn’t take it', 'Araç gitti ya da polis almadı'))}</summary>
+           <p>${esc(L('Don’t follow it. If you come across it again, report it again: the new place and time are recorded.', 'Takip etmeyin. Yeniden rastlarsanız yeniden bildirin; yeni yer ve saat kaydedilir.'))}</p>
+           <p><a class="button secondary" href="/claims/${attr(c.id)}/found?again=1">${icon('camera')}<span>${esc(L('I see it again', 'Aracı yeniden görüyorum'))}</span></a></p>
+           <h3>${esc(L('Or give the vehicle up', 'Ya da araçtan vazgeçin'))}</h3>
+           ${giveUp(c.id)}
+         </details>`;
+  return layout(
+    'Vehicle',
+    { ...nav, current: 'claims' },
+    `${crumbs(['<a href="/claims">My work</a>', data(plateText(d.plate))])}
+     ${notice(noticeText)}
+     ${error(errorText)}
+     <div class="capture is-${stageOf(c, mine)}" translate="no">
+       ${vehicleCard(d, mine, now)}
+       ${main}
+       ${side}
+     </div>`,
+  );
+}
+
+/** What is still to upload, one at a time; once the receipt is in, what happens next. */
+function documents(claimId: string, mine: MyClaim | undefined): string {
   const have = new Set(mine?.evidence ?? []);
   const progress = requiredProgress(have);
   // The sighting was recorded but its photo wasn't stored (a lost connection, a photo used
   // before): without it staff can't confirm the delivery, so it is asked for again first.
-  const scene =
-    c.state === 'reporting' && mine !== undefined && !have.has('scene')
-      ? `<div class="panel"><p class="error" role="alert">The photo of the vehicle where you found it is missing. Take it now, with the plate in view.</p>${uploadForm(c.id, 'scene', 'Photo of the vehicle')}</div>`
-      : '';
-  const steps =
-    c.state === 'reporting'
-      ? `${scene}<h2>After the police</h2>
-         <div class="evidence-summary" translate="no">
-           <p class="hint">${esc(L(`${String(progress.done)} of ${String(progress.total)} required documents uploaded`, `Gerekli ${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</p>
-           <progress class="evidence-progress" max="${String(progress.total)}" value="${String(progress.done)}">${String(progress.done)} / ${String(progress.total)}</progress>
-         </div>
-         <ol class="steps">${STEPS.map((s) => {
-           const done = have.has(s.kind);
-           return `<li class="${done ? 'done' : ''}">
-             <strong>${s.label}</strong>${s.optional ? ' <span class="hint">(if you have one)</span>' : ''}
-             ${done ? ' <span class="status active">Uploaded</span>' : `<p class="hint">${s.hint}</p>${uploadForm(c.id, s.kind, 'Photo')}`}
-           </li>`;
-         }).join('')}</ol>
-         ${mine?.under_review ? '<p class="notice">Staff are checking your evidence. You’ll see the result under My work.</p>' : ''}`
-      : `<div class="claim-dock"><h2>Found it?</h2>
-         <p><a class="button" href="/claims/${attr(c.id)}/found">I see the vehicle</a></p></div>`;
-  const urgent = c.expires_at - now < 3 * 3600;
-  return layout(
-    'Vehicle',
-    { ...nav, current: 'claims' },
-    `${crumbs(['<a href="/claims">My work</a>', data(d.plate)])}
-     ${notice(noticeText)}
-     <section class="claim-head">
-       <div class="claim-head-top">
-         <div class="plate-group">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
-         <span class="status ${urgent ? 'expired' : 'active'}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>
-       </div>
-       <h1>${data([d.make, d.model].filter(Boolean).join(' '))}</h1>
-       <p class="hint">${data([d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}${d.year !== null || d.colour ? ' · ' : ''}Yours until ${clock(c.expires_at)}</p>
-       ${claimStages(c.state, mine?.under_review === true)}
-     </section>
-     <p class="hint">${c.state === 'reporting' ? 'The police have been called.' : 'Look for it at these places.'}</p>
-     ${error(errorText)}
-     <section class="confidential">
-       ${watermark}
-       <h2>Where to look</h2>
-       <p class="hint">Confidential. Don’t write these down or share them.</p>
-       <ul class="places">${places}</ul>
-     </section>
-     ${steps}
-     ${
-       c.state === 'searching'
-         ? `<details class="giveup" translate="no"><summary>${esc(L('Give this vehicle up', 'Bu araçtan vazgeç'))}</summary>
-             <p>${esc(L('Someone else can then look for it. You can’t take it again for a while.', 'Bu durumda başka biri onu arayabilir. Bir süre onu yeniden alamazsınız.'))}</p>
-             <form method="post" action="/claims/${attr(c.id)}/release" class="actions">
-               <button class="secondary" type="submit">${esc(L('Yes, give it up', 'Evet, vazgeç'))}</button>
-             </form></details>`
-         : ''
-     }`,
-  );
+  const missingScene = mine !== undefined && !have.has('scene');
+  const current = missingScene ? null : STEPS.find((s) => !s.optional && !have.has(s.kind));
+  const scene = missingScene
+    ? `<div class="panel"><p class="error" role="alert">${esc(L('The photo of the vehicle where you found it is missing. Take it now, with the plate in view.', 'Aracı bulduğunuz yerdeki fotoğraf eksik. Plakası görünecek şekilde şimdi çekin.'))}</p>${uploadForm(claimId, 'scene', esc(L('Photo of the vehicle', 'Aracın fotoğrafı')))}</div>`
+    : '';
+  const checking = mine?.under_review
+    ? `<div class="panel capture-check">${icon('reviews')}<div><h2>${esc(L('Emanet is checking your documents', 'Emanet belgelerinizi kontrol ediyor'))}</h2>
+        <p>${esc(L('Nothing to do now. Once they are accepted, the payment appears under Earnings; if not, you’ll see why under My work.', 'Şimdi yapmanız gereken bir şey yok. Kabul edilince ödeme Kazançlar’da görünür; edilmezse nedenini İşlerim’de görürsünüz.'))}</p>
+        ${current ? `<p><strong>${esc(L('One photo is still missing below. Add it so the check isn’t held up.', 'Aşağıda bir fotoğraf eksik. Kontrol gecikmesin diye ekleyin.'))}</strong></p>` : ''}</div></div>`
+    : '';
+  return `${checking}${scene}
+      <div class="tasks-head">
+        <h2>${esc(L('Documents', 'Belgeler'))}</h2>
+        <span class="hint">${esc(L(`${String(progress.done)} of ${String(progress.total)} uploaded`, `${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</span>
+        <progress class="evidence-progress" max="${String(progress.total)}" value="${String(progress.done)}" aria-label="${attr(L('Required documents', 'Gerekli belgeler'))}" translate="no"></progress>
+      </div>
+      <ol class="tasks">${STEPS.map((s, i) =>
+        documentTask(
+          claimId,
+          s,
+          i + 1,
+          have.has(s.kind) ? 'done' : s === current ? 'now' : 'later',
+        ),
+      ).join('')}</ol>`;
 }
 
+/**
+ * Reporting a sighting: compare the plate, one photo, send. With app.js the call to 112 comes up
+ * at the moment of sending and the photo goes in the background, so nobody waits for an upload
+ * beside the vehicle. Without it, the form leads to /call as before.
+ */
 export function found(nav: Nav, d: ClaimDetails, errorText: string | null): string {
+  const id = attr(d.claim.id);
   return layout(
     'Report a sighting',
     { ...nav, current: 'claims' },
-    `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${attr(d.claim.id)}" translate="no">${esc(plateText(d.plate))}</a>`, 'Report a sighting'])}
-     <ol class="found-steps" translate="no" aria-label="${attr(L('Sighting steps', 'Görülme adımları'))}">
-       <li class="now">${icon('camera')}<span>${esc(L('1. Photo', '1. Fotoğraf'))}</span></li>
-       <li>${icon('pin')}<span>${esc(L('2. Location', '2. Konum'))}</span></li>
-       <li>${icon('phone')}<span>${esc(L('3. Call 112', '3. 112’yi ara'))}</span></li>
-     </ol>
-     <div class="call-plate-row">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
-     <h1>You see the vehicle</h1>
-     <p class="lede">Check the plate. Take one photo of the vehicle with its plate, here in the app. Your location is sent with it.</p>
+    `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${id}" translate="no">${esc(plateText(d.plate))}</a>`, 'Report a sighting'])}
      ${error(errorText)}
-     <form method="post" action="/claims/${attr(d.claim.id)}/found" enctype="multipart/form-data" class="stack" id="sighting" data-offline>
-       <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="taken_at">
-       ${photoInput('pick-sighting', 'Photo of the vehicle')}
-       <div class="location-box" data-location-box>
-         ${icon('pin')}
-         <div>
-           <p class="location-status" data-location role="status">Finding your location…</p>
-           <p class="hint" translate="no">${esc(L('GPS is sent automatically. If unavailable, location is read from the photo’s EXIF data. Works offline too.', 'Konum otomatik eklenir. Alınamazsa fotoğrafın EXIF verisinden okunur. Çevrimdışı da çalışır.'))}</p>
+     <div class="sight" translate="no" data-sight>
+       <section class="sight-compare">
+         <h1>${esc(L('Is it this plate?', 'Plaka bu mu?'))}</h1>
+         ${plate(d.plate, 'large')}
+         <p class="hint">${esc([vehicleName(d), d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}</p>
+       </section>
+       <form method="post" action="/claims/${id}/found" enctype="multipart/form-data" class="stack" id="sighting" data-offline>
+         <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="taken_at">
+         ${photoInput('pick-sighting', esc(L('One photo of the vehicle, with its plate readable', 'Aracın, plakası okunan bir fotoğrafı')), true)}
+         <div class="location-box" data-location-box>
+           ${icon('pin')}
+           <div>
+             <p class="location-status" data-location role="status">${esc(L('Finding your location…', 'Konumunuz alınıyor…'))}</p>
+             <p class="hint" data-location-help>${esc(L('It is sent with the photo. No signal is needed.', 'Fotoğrafla birlikte gönderilir. İnternet çekmese de olur.'))}</p>
+             <button type="button" class="secondary" data-location-retry hidden>${esc(L('Try again', 'Yeniden dene'))}</button>
+           </div>
          </div>
-       </div>
-       <div><button type="submit" data-picker-submit>Send and call the police</button></div>
-     </form>
-     <p class="hint">Don’t touch the vehicle and don’t wait at the owner’s door.</p>`,
+         <div class="sight-send"><button type="submit" data-picker-submit>${esc(L('Send and call 112', 'Gönder ve 112’yi ara'))}</button></div>
+       </form>
+       <p class="hint">${esc(L('Don’t touch the vehicle and don’t wait at the owner’s door.', 'Araca dokunmayın, sahibinin kapısında beklemeyin.'))} <a href="tel:112">${esc(L('Is it about to leave? Call 112 first.', 'Araç gitmek üzere mi? Önce 112’yi arayın.'))}</a></p>
+     </div>
+     <div class="call-now" translate="no" data-call hidden>${callSteps(d)}</div>`,
   );
 }
 
+/** How near a known address must be to a sighting to name it to the police. */
+const NEAR_METRES = 150;
+
+function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+  const y = (b.lat - a.lat) * rad;
+  return Math.hypot(x, y) * 6_371_000;
+}
+
+/** Where the vehicle is, for the police: the known address it stands at, and the point on a map. */
+function whereNow(d: ClaimDetails): string {
+  const s = d.sighting;
+  if (!s) {
+    return `<p data-where-text>${esc(L('Say the street, the number and something nearby.', 'Sokağı, numarayı ve yakındaki bir yeri söyleyin.'))}</p>`;
+  }
+  const near = d.places
+    .flatMap((p) =>
+      p.lat === null || p.lng === null
+        ? []
+        : [{ p, metres: metresBetween(s, { lat: p.lat, lng: p.lng }) }],
+    )
+    .sort((a, b) => a.metres - b.metres)[0];
+  const point = `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
+  return `${
+    near && near.metres <= NEAR_METRES
+      ? `<p><strong>${esc(`${near.p.address}, ${near.p.district}`)}</strong> <span class="hint">${esc(L('is close by; check the street sign.', 'yakınınızda; sokak tabelasından doğrulayın.'))}</span></p>`
+      : `<p>${esc(L('Say the street, the number and something nearby.', 'Sokağı, numarayı ve yakındaki bir yeri söyleyin.'))}</p>`
+  }
+    <p><a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(`${String(s.lat)},${String(s.lng)}`)}" rel="noreferrer" target="_blank">${esc(L('See the street name on the map', 'Sokak adını haritada gör'))}</a> <span class="hint">${esc(point)}</span></p>`;
+}
+
+/** The call: the button, what to say piece by piece, how to behave, what comes after. */
+function callSteps(d: ClaimDetails): string {
+  const id = attr(d.claim.id);
+  const vehicle = [vehicleName(d), d.colour ?? ''].filter(Boolean).join(', ');
+  return `<p class="send-status" data-send-status role="status" hidden></p>
+     <h1 tabindex="-1">${esc(L('Call 112 now', 'Şimdi 112’yi arayın'))}</h1>
+     <p><a class="button call" href="tel:112">${icon('phone')}<span>${esc(L('Call 112', '112’yi ara'))}</span></a> <span class="hint on-computer">${esc(L('On a computer: dial 112 on your phone.', 'Bilgisayardaysanız telefonunuzdan 112’yi çevirin.'))}</span></p>
+     <section class="panel say">
+       <h2>${esc(L('Say this', 'Şunu söyleyin'))}</h2>
+       <p class="say-line">${esc(L('“A vehicle with a seizure order is parked here.”', '“Burada yakalama şerhli bir araç park halinde.”'))}</p>
+       <dl>
+         <div><dt>${esc(L('Plate', 'Plaka'))}</dt><dd>${plate(d.plate, 'large')}</dd></div>
+         <div><dt>${esc(L('Vehicle', 'Araç'))}</dt><dd>${esc(vehicle)}</dd></div>
+         <div><dt>${esc(L('Place', 'Yer'))}</dt><dd data-where>${whereNow(d)}</dd></div>
+       </dl>
+     </section>
+     <section>
+       <h2>${esc(L('While you wait', 'Beklerken'))}</h2>
+       <ul class="wait-rules">
+         <li>${esc(L('Stay at a distance. Don’t touch the vehicle.', 'Uzak durun. Araca dokunmayın.'))}</li>
+         <li>${esc(L('If the owner comes, don’t talk about the debt. Leave if it gets tense.', 'Sahibi gelirse borç hakkında konuşmayın. Ortam gerilirse ayrılın.'))}</li>
+         <li>${esc(L('Do what the police tell you, even if they don’t take the vehicle.', 'Aracı almasalar bile polisin söylediklerini yapın.'))}</li>
+       </ul>
+     </section>
+     <section class="after-call" data-after>
+       <h2>${esc(L('What happened?', 'Ne oldu?'))}</h2>
+       <a class="after-choice" href="/claims/${id}">${icon('file')}<span><strong>${esc(L('The tow truck took it', 'Çekici aracı aldı'))}</strong><span class="hint">${esc(L('Upload the documents', 'Belgeleri yükleyin'))}</span></span>${icon('arrow')}</a>
+       <a class="after-choice" href="/claims/${id}?gone=1#gone">${icon('undo')}<span><strong>${esc(L('It left, or the police didn’t take it', 'Araç gitti ya da polis almadı'))}</strong><span class="hint">${esc(L('Report it again later, or give it up', 'Sonra yeniden bildirin ya da vazgeçin'))}</span></span>${icon('arrow')}</a>
+     </section>`;
+}
+
 export function call(nav: Nav, d: ClaimDetails): string {
-  const vehicle = [d.make, d.model, d.colour ?? ''].filter(Boolean).join(' ');
   return layout(
     'Call the police',
     { ...nav, current: 'claims' },
-    `<div class="call-plate-row">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
-     <h1>Call 112 now</h1>
-     <p><a class="button call" href="tel:112">Call 112</a></p>
-     <div class="panel script">
-       <p>Say:</p>
-       <p>“A vehicle with a seizure order (yakalama şerhi) is parked here. Plate ${data(d.plate)}, ${data(vehicle)}. I’m at …” and say where you are.</p>
-     </div>
-     <h2>While you wait</h2>
-     <ul>
-       <li>Stay at a distance. Don’t touch the vehicle.</li>
-       <li>If the owner comes, don’t talk about the debt. Leave if it gets tense.</li>
-       <li>Do what the police tell you, even if they don’t take the vehicle.</li>
-     </ul>
-     <p><a href="/claims/${attr(d.claim.id)}">Then upload the tow truck report and the custodian’s receipt</a></p>`,
+    `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${attr(d.claim.id)}" translate="no">${esc(plateText(d.plate))}</a>`, 'Call the police'])}
+     <div class="call-now" translate="no">${callSteps(d)}</div>`,
   );
 }
 
@@ -1486,12 +1657,12 @@ const PAYOUT_TEXT: Record<string, string> = {
 };
 
 /** How much of the time on a vehicle is gone, with what is left in words. */
-function timeBar(c: MyClaim, now: number): string {
+function timeBar(c: Pick<MyClaim, 'claimed_at' | 'expires_at'>, now: number): string {
   const total = Math.max(1, c.expires_at - c.claimed_at);
   const left = Math.max(0, Math.min(total, c.expires_at - now));
   const urgent = c.expires_at - now < URGENT_SECONDS;
   return `<div class="time-bar${urgent ? ' is-urgent' : ''}">
-      <p>${icon('clock')}<strong class="countdown-text${urgent ? ' is-urgent' : ''}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</strong><span class="hint">Until ${clock(c.expires_at)}</span></p>
+      <p>${icon('clock')}<strong class="countdown-text${urgent ? ' is-urgent' : ''}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</strong><span class="hint" translate="no">${L(`until ${clock(c.expires_at)}`, `${clock(c.expires_at)} saatine kadar`)}</span></p>
       <progress max="${String(total)}" value="${String(left)}" aria-label="${attr(L('Time left', 'Kalan süre'))}" translate="no"></progress>
     </div>`;
 }
@@ -1527,8 +1698,6 @@ export const STATE_TEXT = () => [
   ...Object.values(STATUS_TEXT),
   ...Object.values(CLOSE_TEXT),
   ...Object.values(PAYOUT_TEXT),
-  ...Object.values(PLACE_KIND),
-  ...STEPS.flatMap((step) => [step.label, step.hint]),
 ];
 
 export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now: number): string {

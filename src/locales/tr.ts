@@ -110,8 +110,6 @@ export const tr: Catalog = {
       'Yalnızca fotoğraf (JPEG, PNG, WebP, HEIC) ya da PDF dosyası ekleyin.',
     'A file couldn’t be read. Choose it again.': 'Bir dosya okunamadı. Yeniden seçin.',
     Breadcrumb: 'Sayfa yolu',
-    'Look for it at these places.': 'Bu yerlerde arayın.',
-    'The police have been called.': 'Polis çağrıldı.',
     'Upload documents': 'Belgeleri yükle',
     Gross: 'Brüt',
     Withheld: 'Kesinti',
@@ -211,24 +209,12 @@ export const tr: Catalog = {
     'Last seen': 'En son görüldüğü yer',
     Other: 'Diğer',
     'Tow truck report': 'Çekici tutanağı',
-    'The report the tow truck driver gives when the vehicle is loaded.':
-      'Araç yüklenirken çekici sürücüsünün verdiği tutanak.',
     'Police report': 'Polis tutanağı',
-    'If the police gave you one.': 'Polis size verdiyse.',
     'Custodian’s receipt': 'Yediemin teslim tutanağı',
-    'The custodian car park’s receipt with the plate and chassis number. Staff check it before you are paid.':
-      'Plakayı ve şasi numarasını gösteren yediemin otoparkı tutanağı. Ödemeden önce personel kontrol eder.',
     'The vehicle in the car park': 'Otoparktaki araç',
-    'A photo of the vehicle inside the custodian car park, with its plate visible.':
-      'Aracın yediemin otoparkı içinde, plakası görünür şekilde fotoğrafı.',
     Photo: 'Fotoğraf',
     Upload: 'Yükle',
-    'After the police': 'Polisten sonra',
-    '(if you have one)': '(varsa)',
     Uploaded: 'Yüklendi',
-    'Staff are checking your evidence. You’ll see the result under My work.':
-      'Personel delillerinizi kontrol ediyor. Sonucu İşlerim bölümünde göreceksiniz.',
-    'Found it?': 'Buldunuz mu?',
     'I see the vehicle': 'Aracı görüyorum',
     Vehicle: 'Araç',
     'Yours until <0/>. The police have been called.': '<0/> saatine kadar sizde. Polis arandı.',
@@ -236,24 +222,18 @@ export const tr: Catalog = {
       '<0/> saatine kadar sizde. Bu yerlerde arayın.',
     'Where to look': 'Nerede aranmalı',
     'Confidential. Don’t write these down or share them.': 'Gizli. Not etmeyin, paylaşmayın.',
-    'Google Maps': 'Google Haritalar',
     'Apple Maps': 'Apple Haritalar',
     'Give this vehicle up': 'Bu aracı bırak',
     'Someone else can then look for it. You can’t take it again for a while.':
       'Böylece başka biri arayabilir. Bir süre yeniden alamazsınız.',
     'Report a sighting': 'Görülme bildir',
-    'You see the vehicle': 'Aracı görüyorsunuz',
-    'Check the plate. Take one photo of the vehicle with its plate, here in the app. Your location is sent with it.':
-      'Plakayı kontrol edin. Aracın plakasıyla birlikte bir fotoğrafını burada, uygulamada çekin. Konumunuz da gönderilir.',
     'Photo of the vehicle': 'Aracın fotoğrafı',
     'Finding your location…': 'Konumunuz bulunuyor…',
-    'Send and call the police': 'Gönder ve polisi ara',
     'Don’t touch the vehicle and don’t wait at the owner’s door.':
       'Araca dokunmayın ve sahibinin kapısında beklemeyin.',
     'Call the police': 'Polisi arayın',
     'Call 112 now': 'Şimdi 112’yi arayın',
     'Call 112': '112’yi ara',
-    'Say:': 'Şöyle söyleyin:',
     '“A vehicle with a seizure order (yakalama şerhi) is parked here. Plate <0/>, <1/>. I’m at …” and say where you are.':
       '“Burada yakalama şerhli bir araç park halinde. Plakası <0/>, <1/>. Bulunduğum yer …” deyin ve nerede olduğunuzu söyleyin.',
     'While you wait': 'Beklerken',
@@ -262,8 +242,6 @@ export const tr: Catalog = {
       'Araç sahibi gelirse borç hakkında konuşmayın. Ortam gerilirse ayrılın.',
     'Do what the police tell you, even if they don’t take the vehicle.':
       'Aracı almasalar bile polisin söylediklerini yapın.',
-    'Then upload the tow truck report and the custodian’s receipt':
-      'Sonra çekici tutanağını ve yediemin teslim tutanağını yükleyin',
     'Time ran out': 'Süre doldu',
     'Given up': 'Bırakıldı',
     'In custody': 'Yedieminde',

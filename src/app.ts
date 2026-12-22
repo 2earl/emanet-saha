@@ -1051,17 +1051,34 @@ export function createApp(now: () => number) {
     const limited = await tooFast(c, 'places');
     if (limited) return limited;
     const details = await core(c.env).claimDetails(uid(c), id);
-    if (!details.ok) return notFound(c);
     const mine = unwrap(await core(c.env).myClaims(uid(c))).find((m) => m.id === id);
+    // Its time ran out, or staff decided on it: My work says which.
+    if (!details.ok && mine) return c.redirect('/claims', 303);
+    if (!details.ok) return notFound(c);
     return c.html(
-      pages.claim(nav(c), details.value, mine, uid(c), c.get('now'), error, done(c)),
+      pages.claim(
+        nav(c),
+        details.value,
+        mine,
+        uid(c),
+        c.get('now'),
+        error,
+        done(c),
+        c.req.query('gone') === '1',
+      ),
       status,
     );
   };
 
   app.get('/claims/:id', (c) => showClaim(c, null));
 
+  /** The receipt is with staff: the claim can't be reported again or given up any more. */
+  const underReview = async (c: AppContext, id: string) =>
+    unwrap(await core(c.env).myClaims(uid(c))).some((m) => m.id === id && m.under_review);
+
   app.post('/claims/:id/release', async (c) => {
+    if (await underReview(c, c.req.param('id')))
+      return c.redirect(`/claims/${c.req.param('id')}`, 303);
     const result = await core(c.env).release(uid(c), c.req.param('id'));
     if (!result.ok) return showClaim(c, errorText(result.error), 422);
     return c.redirect('/claims?done=released', 303);
@@ -1070,7 +1087,11 @@ export function createApp(now: () => number) {
   app.get('/claims/:id/found', async (c) => {
     const details = await core(c.env).claimDetails(uid(c), c.req.param('id'));
     if (!details.ok) return notFound(c);
-    if (details.value.claim.state === 'reporting')
+    // Reported already: only on purpose, when it left and was found again (?again=1).
+    if (
+      details.value.claim.state === 'reporting' &&
+      (c.req.query('again') !== '1' || (await underReview(c, c.req.param('id'))))
+    )
       return c.redirect(`/claims/${c.req.param('id')}`, 302);
     return c.html(pages.found(nav(c), details.value, null));
   });
