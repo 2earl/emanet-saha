@@ -461,7 +461,7 @@
   for (const select of document.querySelectorAll('select[data-submit]')) {
     select.addEventListener('change', () => select.form?.requestSubmit());
     const show = select.form?.querySelector('button[type=submit]');
-    if (show) show.style.display = 'none';
+    if (show) show.hidden = true;
   }
 })();
 
@@ -471,6 +471,7 @@
   const form = document.getElementById('sighting');
   if (!form || !('geolocation' in navigator)) return;
   const status = form.querySelector('[data-location]');
+  const box = form.querySelector('[data-location-box]');
   const set = (name, value) => {
     const input = form.elements.namedItem(name);
     if (input) input.value = String(value);
@@ -485,6 +486,8 @@
       set('lng', position.coords.longitude.toFixed(6));
       set('accuracy', Math.round(position.coords.accuracy));
       set('taken_at', Date.now());
+      box?.classList.add('is-found');
+      box?.classList.remove('is-error');
       say(
         tr
           ? `Konum alındı (±${Math.round(position.coords.accuracy)} m).`
@@ -492,6 +495,8 @@
       );
     },
     () => {
+      box?.classList.add('is-error');
+      box?.classList.remove('is-found');
       say(
         tr
           ? 'Konum alınamadı. Bu site için konuma izin verin ya da fotoğrafı konum açıkken çekin.'
@@ -692,9 +697,10 @@
   pill.className = 'net-pill';
   pill.setAttribute('role', 'status');
   pill.hidden = true;
-  const railAccount = document.querySelector('.rail .account');
-  if (railAccount) railAccount.before(pill);
-  else document.querySelector('.rail .brand')?.after(pill);
+  // Place directly in .rail (outside mobile-hidden .menu-body) so phone agents always see sync status.
+  const railBrand = document.querySelector('.rail .brand');
+  if (railBrand) railBrand.after(pill);
+  else document.querySelector('.rail')?.prepend(pill);
 
   let pendingCount = 0;
   let justSynced = false;
@@ -884,11 +890,30 @@
     .catch(() => {});
 })();
 
-// One-tap copy for vehicle addresses on mobile (buttons carry data-copy).
+// One-tap copy for vehicle plates, addresses, and references (buttons carry data-copy).
 (() => {
-  if (!window.navigator?.clipboard?.writeText) return;
   const tr = document.documentElement.lang === 'tr';
   const done = tr ? 'Kopyalandı' : 'Copied';
+  const writeText = async (text) => {
+    if (window.navigator?.clipboard?.writeText) {
+      await window.navigator.clipboard.writeText(text);
+      return true;
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.className = 'visually-hidden';
+    document.body.append(area);
+    area.select();
+    let ok;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  };
   document.addEventListener('click', (event) => {
     const target = event.target;
     const button =
@@ -898,24 +923,27 @@
     if (!text) return;
     const label = button.dataset.label || button.textContent || '';
     button.dataset.label = label;
-    void window.navigator.clipboard.writeText(text).then(() => {
-      button.textContent = done;
-      button.classList.add('copied');
-      if (typeof window.CustomEvent === 'function') {
-        document.dispatchEvent(
-          new window.CustomEvent('emanet:toast', {
-            detail: tr ? 'Panoya kopyalandı' : 'Copied to clipboard',
-          }),
+    void writeText(text)
+      .then((ok) => {
+        if (!ok) return;
+        button.textContent = done;
+        button.classList.add('copied');
+        if (typeof window.CustomEvent === 'function') {
+          document.dispatchEvent(
+            new window.CustomEvent('emanet:toast', {
+              detail: tr ? 'Panoya kopyalandı' : 'Copied to clipboard',
+            }),
+          );
+        }
+        window.clearTimeout(Number(button.dataset.timer || 0));
+        button.dataset.timer = String(
+          window.setTimeout(() => {
+            button.textContent = button.dataset.label || label;
+            button.classList.remove('copied');
+          }, 1800),
         );
-      }
-      window.clearTimeout(Number(button.dataset.timer || 0));
-      button.dataset.timer = String(
-        window.setTimeout(() => {
-          button.textContent = button.dataset.label || label;
-          button.classList.remove('copied');
-        }, 1800),
-      );
-    });
+      })
+      .catch(() => {});
   });
 })();
 
@@ -991,7 +1019,7 @@
   syncButtons();
 })();
 
-// Emanet Saha: instant client-side plate/make/district filter on /hunts.
+// Emanet Saha: instant client-side plate/make/district filter + reward sort on /hunts.
 (() => {
   const form = document.querySelector('form[data-hunts]');
   const list = document.querySelector('ul.cards');
@@ -1023,17 +1051,58 @@
   input.autocomplete = 'off';
   input.spellcheck = false;
   box.append(input);
+
+  const sort = document.createElement('select');
+  sort.className = 'hunts-filter-sort';
+  sort.setAttribute('aria-label', tr ? 'Araçları sırala' : 'Sort vehicles');
+  for (const [value, label] of [
+    ['default', tr ? 'Sıralama: Varsayılan' : 'Sort: Default'],
+    ['high', tr ? 'Ödül: En yüksek' : 'Reward: Highest'],
+    ['low', tr ? 'Ödül: En düşük' : 'Reward: Lowest'],
+  ]) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = label;
+    sort.append(opt);
+  }
+
   const count = document.createElement('span');
   count.className = 'hunts-filter-count count';
   count.setAttribute('role', 'status');
   count.setAttribute('aria-live', 'polite');
-  bar.append(box, count);
+  bar.append(box, sort, count);
   list.before(bar);
 
-  const index = cards.map((card) => {
+  const emptyBox = document.createElement('div');
+  emptyBox.className = 'panel empty hunts-filter-empty';
+  emptyBox.hidden = true;
+  const emptyText = document.createElement('p');
+  emptyText.textContent = tr
+    ? 'Aramanızla eşleşen araç bulunamadı.'
+    : 'No vehicles match your filter.';
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'secondary';
+  clearBtn.textContent = tr ? 'Filtreyi temizle' : 'Clear filter';
+  emptyBox.append(emptyText, clearBtn);
+  list.after(emptyBox);
+
+  const index = cards.map((card, order) => {
     const text = fold(card.textContent || '');
-    return { card, text, compact: text.replace(/\s+/g, '') };
+    const earn = Number(card.dataset.earn || 0);
+    return { card, order, earn, text, compact: text.replace(/\s+/g, '') };
   });
+  const applySort = () => {
+    const mode = sort.value;
+    const sorted = [...index].sort((a, b) =>
+      mode === 'high'
+        ? b.earn - a.earn || a.order - b.order
+        : mode === 'low'
+          ? a.earn - b.earn || a.order - b.order
+          : a.order - b.order,
+    );
+    for (const item of sorted) list.append(item.card);
+  };
   const filter = () => {
     const q = fold(input.value);
     const qc = q.replace(/\s+/g, '');
@@ -1043,6 +1112,7 @@
       item.card.hidden = !match;
       if (match) shown++;
     }
+    emptyBox.hidden = !(Boolean(q) && shown === 0);
     count.classList.toggle('is-filtered', Boolean(q));
     count.classList.toggle('is-empty', Boolean(q) && shown === 0);
     count.textContent = q
@@ -1053,6 +1123,12 @@
         ? `${cards.length} araç`
         : `${cards.length} vehicles`;
   };
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    filter();
+    input.focus();
+  });
+  sort.addEventListener('change', applySort);
   input.addEventListener('input', filter);
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && input.value) {
@@ -1121,13 +1197,16 @@
       const exp = Number(el.dataset.expires);
       if (!Number.isFinite(exp)) continue;
       el.textContent = format(exp);
+      const urgent = exp - now < 3 * 3600;
       if (el.classList.contains('status')) {
-        const urgent = exp - now < 3 * 3600;
         el.classList.toggle('expired', urgent);
         el.classList.toggle('active', !urgent);
+      } else if (el.classList.contains('countdown-text')) {
+        el.classList.toggle('is-urgent', urgent);
       }
     }
   };
+  tick();
   window.setInterval(tick, 30_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') tick();

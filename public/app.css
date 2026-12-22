@@ -5633,3 +5633,320 @@ button[type='submit']:not(.link):active {
     transition: none;
   }
 }
+
+/* ==================================================================================================
+ * Field-Ready Comprehensive Polish (CSP-safe layout helpers, hunt cards, GPS/evidence UX)
+ * ================================================================================================ */
+
+/* CSP-safe stats column count (replaces inline style="--stats:N") */
+@media (min-width: 72rem) {
+  .stats.stats-n-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .stats.stats-n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats.stats-n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stats.stats-n-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .stats.stats-n-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* CSP-safe journey counter offset (replaces inline style="counter-reset: journey 4") */
+.journey.journey-from-4 {
+  counter-reset: journey 4;
+}
+
+/* Support message body with preserved line breaks (replaces inline style="white-space:pre-wrap") */
+.msg-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Active claims badge on mobile bottom tabbar */
+.saha .tabbar a .dot {
+  position: absolute;
+  top: 0.25rem;
+  right: calc(50% - 1.35rem);
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--action);
+  color: var(--action-fg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep offline/sync pill clean and visible in mobile top bar */
+.saha .rail > .net-pill {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+@media (max-width: 63.99rem) {
+  .saha .rail > .net-pill {
+    margin-inline-start: 0.25rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .saha .rail > .net-pill {
+    margin: 0.5rem 0.75rem 0;
+    align-self: flex-start;
+  }
+}
+
+/* Plate + one-tap copy row */
+.plate-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.copy-plate-btn {
+  margin-inline-start: 0;
+  min-height: 2.15rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8125rem;
+}
+
+/* Crisp hunt cards with reward pill & area chips */
+.hunt-card {
+  gap: 0.65rem;
+}
+
+.earn-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: var(--good-tint);
+  color: var(--good);
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.hunt-meta {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.hunt-areas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.hunt-area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.hunt-area-chip .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  color: var(--action);
+}
+
+/* Hunts filter sort dropdown & zero-match state */
+.hunts-filter-sort {
+  width: auto;
+  min-width: 11.5rem;
+  min-height: 2.85rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.hunts-filter-empty {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.hunts-filter-empty[hidden] {
+  display: none;
+}
+
+/* Touch-friendly map & copy action buttons on confidential places */
+.place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.place-actions .map-link,
+.place-actions .copy-btn {
+  margin-inline-start: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.place-actions .map-link .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Evidence checklist progress bar */
+.evidence-summary {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.evidence-summary p {
+  margin: 0;
+}
+
+.evidence-progress {
+  width: 100%;
+  height: 0.55rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  appearance: none;
+}
+
+.evidence-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.evidence-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--good);
+  transition: width 0.2s ease;
+}
+
+.evidence-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--good);
+}
+
+/* Urgent countdown text highlight on My work */
+.countdown-text.is-urgent {
+  color: var(--alert);
+  font-weight: 600;
+}
+
+/* Roadside 3-step micro-banner & GPS/EXIF clarity box on /claims/:id/found */
+.found-steps {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.found-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.found-steps li.now {
+  border-color: color-mix(in srgb, var(--action) 45%, var(--rule));
+  background: var(--brand-tint);
+  color: var(--fg);
+}
+
+.found-steps li .icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.found-steps li.now .icon {
+  color: var(--action);
+}
+
+.location-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--wait);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.location-box > .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+  flex: none;
+  color: var(--wait);
+}
+
+.location-box.is-found {
+  border-left-color: var(--good);
+  background: color-mix(in srgb, var(--good-tint) 45%, var(--surface));
+}
+
+.location-box.is-found > .icon {
+  color: var(--good);
+}
+
+.location-box.is-error {
+  border-left-color: var(--alert);
+  background: color-mix(in srgb, var(--alert-tint) 45%, var(--surface));
+}
+
+.location-box.is-error > .icon {
+  color: var(--alert);
+}
+
+.location-status {
+  margin: 0 0 0.2rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.location-box .hint {
+  margin: 0;
+}

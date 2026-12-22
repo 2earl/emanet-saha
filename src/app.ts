@@ -337,6 +337,7 @@ export function createApp(now: () => number) {
     active: (c.get('agent') as AgentProfile | undefined)?.status === 'active',
     requests: (c.get('agent') as AgentProfile | undefined)?.requests_open ?? 0,
     answers: c.get('answers') ?? 0,
+    openClaims: (c.get('agent') as AgentProfile | undefined)?.open_claims ?? 0,
     name: (c.get('agent') as AgentProfile | undefined)?.legal_name ?? null,
     city: (c.get('agent') as AgentProfile | undefined)?.city ?? null,
   });
@@ -1070,12 +1071,12 @@ export function createApp(now: () => number) {
     if (limited) return limited;
     const form = await c.req.parseBody();
     const kind = text(form.kind) as EvidenceKind;
-    if (!EVIDENCE_KINDS.includes(kind)) return showClaim(c, errorText('x'), 422);
+    if (!EVIDENCE_KINDS.includes(kind)) return showClaim(c, errorText('invalid_kind'), 422);
     if (kind === 'scene') {
       // Only to make up for a sighting whose own photo wasn't stored.
       const mine = unwrap(await core(c.env).myClaims(uid(c))).find((m) => m.id === id);
       if (!mine || mine.state !== 'reporting' || mine.evidence.includes('scene')) {
-        return showClaim(c, errorText('x'), 422);
+        return showClaim(c, errorText('invalid_kind'), 422);
       }
     }
     const photo = await readPhoto(form.photo);
