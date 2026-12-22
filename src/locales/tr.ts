@@ -23,8 +23,8 @@ export const tr: Catalog = {
     Continue: 'Devam et',
     'New message': 'Yeni mesaj',
     'Payment statement': 'Ödeme özeti',
-    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.':
-      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz saha görevlisi alamıyor. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
+    'Emanet is a preview: the company that will run it is still being set up, so we can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden henüz saha görevlisi alamıyoruz. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
     'These are the details already in use. Change the IBAN or how you are paid.':
       'Bunlar zaten kullandığınız bilgiler. IBAN’ı ya da ödeme şeklinizi değiştirin.',
     'A new IBAN or way of being paid needs approval. Ask for it under Your payment details.':
@@ -40,8 +40,8 @@ export const tr: Catalog = {
     'Emanet does not provide its service yet: the company that will run it is still being set up and the agreements are drafts. No applications are accepted and no work is paid.':
       'Emanet henüz hizmet vermiyor: işletecek şirketin kuruluşu sürüyor ve sözleşmeler taslak. Başvuru kabul edilmiyor, hiçbir iş için ödeme yapılmıyor.',
     'Not taking applications yet': 'Henüz başvuru alınmıyor',
-    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.':
-      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz saha görevlisi alamıyor. Hakkınızda hiçbir şey kaydedilmedi. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
+    'Emanet is a preview: the company that will run it is still being set up, so we can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden henüz saha görevlisi alamıyoruz. Hakkınızda hiçbir şey kaydedilmedi. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.',
     'That isn’t an e-document number: three characters, the year and nine digits, like ABC2026000000001.':
       'Bu bir e-belge numarası değil: üç karakter, yıl ve dokuz rakam, ör. ABC2026000000001.',
     'The document’s date must be on or after the delivery and not in the future.':
@@ -56,8 +56,8 @@ export const tr: Catalog = {
     'That’s as many codes as one day allows. Try again tomorrow, or write to iletisim@emanet.dev.':
       'Bir günde istenebilecek kod sayısına ulaştınız. Yarın yeniden deneyin ya da iletisim@emanet.dev adresine yazın.',
     'Account deleted': 'Hesap silindi',
-    'This 2earl account was deleted. Sign in with another account to use Emanet Saha.':
-      'Bu 2earl hesabı silindi. Emanet Saha’yı kullanmak için başka bir hesapla giriş yapın.',
+    'This account was deleted. Sign in with another account to use Emanet Saha.':
+      'Bu hesap silindi. Emanet Saha’yı kullanmak için başka bir hesapla giriş yapın.',
     'Sent. We’ll look at it.': 'Gönderildi. İnceleyeceğiz.',
     'This request is already answered or was withdrawn.':
       'Bu talep zaten yanıtlandı ya da geri çekildi.',
@@ -117,7 +117,6 @@ export const tr: Catalog = {
     Withheld: 'Kesinti',
     'Sign in': 'Giriş yap',
     'Sign out': 'Çıkış yap',
-    'Sign in with 2earl': '2earl ile giriş yap',
     Language: 'Dil',
     'Rules for agents': 'Görevli kuralları',
     'Emanet finds vehicles and tells the police. Agents never touch, tow or follow anyone.':
@@ -158,11 +157,11 @@ export const tr: Catalog = {
       'Kimseden para istemeyin veya almayın. Size yalnızca Emanet, kendi IBAN’ınıza ödeme yapar.',
     'False reports, reused photos or breaking these rules mean strikes, then the end of your account, and may be reported to the police.':
       'Asılsız bildirimler, tekrar kullanılan fotoğraflar veya bu kuralların çiğnenmesi ihtar, ardından hesabınızın kapatılması demektir ve polise bildirilebilir.',
-    'Emanet is a private service of 2earl, not a public authority. Agents are independent and work under these rules and the agent agreement.':
-      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir. Görevliler bağımsızdır ve bu kurallar ile görevli sözleşmesine göre çalışır.',
+    'Emanet is a private service, not a public authority. Agents are independent and work under these rules and the agent agreement.':
+      'Emanet özel bir hizmettir; kamu kurumu değildir. Görevliler bağımsızdır ve bu kurallar ile görevli sözleşmesine göre çalışır.',
     'Your data': 'Verileriniz',
-    'We keep your name, city, phone number, IBAN and tax details to check who you are and to pay you, and a record of what you do in the app to protect the people whose vehicles are listed. Photos you upload go to the creditors and the courts as evidence. You can download or delete your data from your 2earl account.':
-      'Kimliğinizi doğrulamak ve size ödeme yapmak için adınızı, şehrinizi, telefon numaranızı, IBAN’ınızı ve vergi bilgilerinizi; araçları listelenen kişileri korumak için de uygulamada yaptıklarınızın kaydını tutarız. Yüklediğiniz fotoğraflar delil olarak alacaklılara ve mahkemelere gider. Verilerinizi 2earl hesabınızdan indirebilir veya silebilirsiniz.',
+    'We keep your name, city, phone number, IBAN and tax details to check who you are and to pay you, and a record of what you do in the app to protect the people whose vehicles are listed. Photos you upload go to the creditors and the courts as evidence. You can download or delete your data from your sign-in account.':
+      'Kimliğinizi doğrulamak ve size ödeme yapmak için adınızı, şehrinizi, telefon numaranızı, IBAN’ınızı ve vergi bilgilerinizi; araçları listelenen kişileri korumak için de uygulamada yaptıklarınızın kaydını tutarız. Yüklediğiniz fotoğraflar delil olarak alacaklılara ve mahkemelere gider. Verilerinizi giriş hesabınızdan indirebilir veya silebilirsiniz.',
     Individual: 'Bireysel',
     'Sole trader (self-employed)': 'Şahıs işletmesi (serbest meslek)',
     Company: 'Şirket',
@@ -194,8 +193,8 @@ export const tr: Catalog = {
       'Belgelerinizi doğrular, ardından <0/> numarasına kısa bir görüntülü görüşme için saat öneririz. T.C. kimlik kartınızı hazır bulundurun.',
     'Change your phone number or IBAN': 'Telefon numaranızı veya IBAN’ınızı değiştirin',
     'Your account is suspended': 'Hesabınız askıya alındı',
-    'You can’t hold vehicles at the moment. 2earl will contact you.':
-      'Şu anda araç üstlenemezsiniz. 2earl sizinle iletişime geçecek.',
+    'You can’t hold vehicles at the moment. Emanet will contact you.':
+      'Şu anda araç üstlenemezsiniz. Emanet sizinle iletişime geçecek.',
     'Your account is closed': 'Hesabınız kapatıldı',
     'You can no longer work as an agent.': 'Artık görevli olarak çalışamazsınız.',
     'Vehicles to find': 'Aranacak araçlar',
@@ -267,7 +266,7 @@ export const tr: Catalog = {
     'Time ran out': 'Süre doldu',
     'Given up': 'Bırakıldı',
     'In custody': 'Yedieminde',
-    'Taken back by 2earl': '2earl tarafından geri alındı',
+    'Taken back by Emanet': 'Emanet tarafından geri alındı',
     'Not accepted': 'Kabul edilmedi',
     'Waiting for the creditor’s payment': 'Alacaklının ödemesi bekleniyor',
     'Payment being prepared': 'Ödeme hazırlanıyor',
@@ -283,8 +282,8 @@ export const tr: Catalog = {
     'Nothing yet. <0>Find a vehicle</0>.': 'Henüz bir şey yok. <0>Araç bulun</0>.',
     'Find a vehicle': 'Araç bulun',
     'On its way': 'Yolda',
-    'Your IBAN hasn’t been checked yet. Payments wait until 2earl has checked it is in your name.':
-      'IBAN’ınız henüz doğrulanmadı. 2earl, IBAN’ın sizin adınıza olduğunu doğrulayana kadar ödemeler bekler.',
+    'Your IBAN hasn’t been checked yet. Payments wait until Emanet has checked it is in your name.':
+      'IBAN’ınız henüz doğrulanmadı. Emanet, IBAN’ın sizin adınıza olduğunu doğrulayana kadar ödemeler bekler.',
     'You are paid after the creditor has paid for the vehicle, to your IBAN, net of any withholding tax.':
       'Ödemeniz, alacaklı araç için ödeme yaptıktan sonra, varsa stopaj düşülerek IBAN’ınıza yapılır.',
     'No payments yet.': 'Henüz ödeme yok.',
@@ -296,11 +295,11 @@ export const tr: Catalog = {
     Checked: 'Doğrulandı',
     'Not checked yet': 'Henüz doğrulanmadı',
     Strikes: 'İhtarlar',
-    'Your name, city and tax details were checked; to change them, contact 2earl. A new IBAN has to be checked again before you are paid.':
-      'Adınız, şehriniz ve vergi bilgileriniz doğrulandı; değiştirmek için 2earl ile iletişime geçin. Yeni bir IBAN, ödeme almadan önce yeniden doğrulanmalıdır.',
-    '<0>Your 2earl account</0>: sign-in, your data, deleting your account.':
-      '<0>2earl hesabınız</0>: giriş, verileriniz, hesabınızı silme.',
-    'Your 2earl account': '2earl hesabınız',
+    'Your name, city and tax details were checked; to change them, contact Emanet. A new IBAN has to be checked again before you are paid.':
+      'Adınız, şehriniz ve vergi bilgileriniz doğrulandı; değiştirmek için Emanet ile iletişime geçin. Yeni bir IBAN, ödeme almadan önce yeniden doğrulanmalıdır.',
+    '<0>Your sign-in account</0>: sign-in, your data, deleting your account.':
+      '<0>Giriş hesabınız</0>: giriş, verileriniz, hesabınızı silme.',
+    'Your sign-in account': 'Giriş hesabınız',
     'Saved.': 'Kaydedildi.',
     'Given up. Someone else can look for it now.': 'Bırakıldı. Artık başka biri arayabilir.',
     'Uploaded.': 'Yüklendi.',
@@ -319,8 +318,8 @@ export const tr: Catalog = {
     'Choose how you are paid.': 'Ödeme şeklinizi seçin.',
     'Enter your tax number (VKN): 10 digits, or 11 for a person.':
       'Vergi kimlik numaranızı (VKN) girin: 10 hane, kişiler için 11.',
-    'Your name, city and tax details were checked. Contact 2earl to change them.':
-      'Adınız, şehriniz ve vergi bilgileriniz doğrulandı. Değiştirmek için 2earl ile iletişime geçin.',
+    'Your name, city and tax details were checked. Contact Emanet to change them.':
+      'Adınız, şehriniz ve vergi bilgileriniz doğrulandı. Değiştirmek için Emanet ile iletişime geçin.',
     'Fill in and save your details first.': 'Önce bilgilerinizi doldurup kaydedin.',
     'Your application is already sent.': 'Başvurunuz zaten gönderildi.',
     'The rules have changed. Read them again and accept them.':
@@ -361,8 +360,8 @@ export const tr: Catalog = {
       'Bu araç için yüklenebilecek fotoğraf sayısına ulaşıldı.',
     'Choose which document the photo shows.': 'Fotoğrafın hangi belgeye ait olduğunu seçin.',
     'Something went wrong': 'Bir sorun oluştu',
-    'That didn’t work, and 2earl has been told. Try again in a moment.':
-      'İşlem tamamlanamadı; 2earl’e bildirildi. Biraz sonra yeniden deneyin.',
+    'That didn’t work, and we’ve been told. Try again in a moment.':
+      'İşlem tamamlanamadı; ekibimize bildirildi. Biraz sonra yeniden deneyin.',
     'Checked against the population registry, then only a scrambled fingerprint of it is kept: enough to stop a second account, not enough to read the number.':
       'Nüfus kaydıyla karşılaştırılır; ardından yalnızca şifrelenmiş bir özeti saklanır: ikinci bir hesabı engellemeye yeter, numarayı okumaya yetmez.',
     Code: 'Kod',
@@ -436,12 +435,12 @@ export const tr: Catalog = {
     More: 'Diğer',
     Copy: 'Kopyala',
     'Sign in or apply': 'Giriş yapın veya başvurun',
-    'Sign in with your 2earl account to continue, or apply as a new field agent.':
-      'Devam etmek için 2earl hesabınızla giriş yapın veya yeni saha görevlisi olarak başvurun.',
+    'Sign in with your account to continue, or apply as a new field agent.':
+      'Devam etmek için hesabınızla giriş yapın veya yeni saha görevlisi olarak başvurun.',
     'Paid to your own IBAN after custody is confirmed':
       'Yediemin teslimi onaylandığında kendi IBAN’ınıza ödeme yapılır',
-    'Emanet is a private service of 2earl, not a public authority.':
-      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir.',
+    'Emanet is a private service, not a public authority.':
+      'Emanet özel bir hizmettir; kamu kurumu değildir.',
     'See how it works': 'Nasıl işlediğini görün',
     'Verified before you start': 'Başlamadan önce doğrulama',
     'Lawful, hands-off process': 'Yasal ve müdahalesiz süreç',
