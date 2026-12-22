@@ -214,7 +214,7 @@ ${
 }
 ${
   nav.answers && nav.current !== 'support'
-    ? `<a class="ask-banner" href="/support" translate="no">${icon('mail')}<span><strong>${esc(L(nav.answers === 1 ? '2earl answered your message' : `2earl answered ${String(nav.answers)} of your messages`, nav.answers === 1 ? '2earl mesajınızı yanıtladı' : `2earl ${String(nav.answers)} mesajınızı yanıtladı`))}</strong> ${esc(L('Read the answer', 'Yanıtı okuyun'))}</span>${icon('arrow')}</a>`
+    ? `<a class="ask-banner" href="/support" translate="no">${icon('mail')}<span><strong>${esc(L(nav.answers === 1 ? 'Emanet answered your message' : `Emanet answered ${String(nav.answers)} of your messages`, nav.answers === 1 ? 'Emanet mesajınızı yanıtladı' : `Emanet ${String(nav.answers)} mesajınızı yanıtladı`))}</strong> ${esc(L('Read the answer', 'Yanıtı okuyun'))}</span>${icon('arrow')}</a>`
     : ''
 }
 ${body}
@@ -275,12 +275,12 @@ export function home(): string {
           <span class="auth-emblem">${icon('user')}</span>
           <div>
             <h2>Sign in or apply</h2>
-            <p class="hint">Sign in with your 2earl account to continue, or apply as a new field agent.</p>
+            <p class="hint">Sign in with your account to continue, or apply as a new field agent.</p>
           </div>
         </div>
-        <a class="button auth-cta" href="/signin"><span>Sign in with 2earl</span>${icon('arrow')}</a>
+        <a class="button auth-cta" href="/signin"><span>Sign in</span>${icon('arrow')}</a>
         <p class="auth-trust">${icon('wallet')}<span>Paid to your own IBAN after custody is confirmed</span></p>
-        <p class="auth-foot">Emanet is a private service of 2earl, not a public authority. <a href="https://emanet.dev">See how it works</a></p>
+        <p class="auth-foot">Emanet is a private service, not a public authority. <a href="https://emanet.dev">See how it works</a></p>
       </div>
       <ul class="auth-points">
         <li>
@@ -387,10 +387,10 @@ export function terms(nav: Nav): string {
     'Rules for agents',
     nav,
     `<h1>Rules for agents</h1>
-     <p class="lede">Emanet is a private service of 2earl, not a public authority. Agents are independent and work under these rules and the agent agreement.</p>
+     <p class="lede">Emanet is a private service, not a public authority. Agents are independent and work under these rules and the agent agreement.</p>
      ${rulesList()}
      <h2>Your data</h2>
-     <p>We keep your name, city, phone number, IBAN and tax details to check who you are and to pay you, and a record of what you do in the app to protect the people whose vehicles are listed. Photos you upload go to the creditors and the courts as evidence. You can download or delete your data from your 2earl account.</p>`,
+     <p>We keep your name, city, phone number, IBAN and tax details to check who you are and to pay you, and a record of what you do in the app to protect the people whose vehicles are listed. Photos you upload go to the creditors and the courts as evidence. You can download or delete your data from your sign-in account.</p>`,
   );
 }
 
@@ -1005,14 +1005,14 @@ export function waiting(
          <p class="lede">We verify your documents, then propose a time for a short video call to ${data(profile.phone ?? '')}. Have your Turkish ID card ready.</p>
          <p><a href="/account">Change your phone number or IBAN</a></p>`
       : profile.status === 'suspended'
-        ? `<h1>Your account is suspended</h1><p class="lede">You can’t hold vehicles at the moment. 2earl will contact you.</p>
+        ? `<h1>Your account is suspended</h1><p class="lede">You can’t hold vehicles at the moment. Emanet will contact you.</p>
            <p class="panel" translate="no">${esc(L('The reason was sent to your email address. Payment for deliveries already confirmed is not affected. To object, reply to that email.', 'Gerekçe e-posta adresinize gönderildi. Onaylanmış teslimlerinizin ödemesi bundan etkilenmez. İtiraz etmek için o e-postayı yanıtlayın.'))}</p>`
         : profile.erased
           ? `<div translate="no"><h1>${esc(L('Your data was erased', 'Verileriniz silindi'))}</h1><p class="lede">${esc(L('This Emanet Saha account is closed and your personal data was removed from it. Records the law requires us to keep stay until their period ends.', 'Bu Emanet Saha hesabı kapatıldı ve kişisel verileriniz hesaptan kaldırıldı. Mevzuat gereği saklanması zorunlu kayıtlar süresi dolana kadar tutulur.'))}</p>${
               profile.can_reregister && !registerOpen
-                ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can register again with your 2earl account once Emanet starts serving. It is a preview for now and takes no applications. Write to iletisim@emanet.dev if you want to hear when it opens.', 'Emanet hizmet vermeye başladığında 2earl hesabınızla yeniden kaydolabilirsiniz. Şu an önizleme aşamasında ve başvuru almıyor. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.'))}</p></section>`
+                ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can register again with the same sign-in once Emanet starts serving. It is a preview for now and takes no applications. Write to iletisim@emanet.dev if you want to hear when it opens.', 'Emanet hizmet vermeye başladığında aynı giriş bilgileriyle yeniden kaydolabilirsiniz. Şu an önizleme aşamasında ve başvuru almıyor. Açıldığında haber almak isterseniz iletisim@emanet.dev adresine yazın.'))}</p></section>`
                 : profile.can_reregister
-                  ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can start a fresh field agent application with your 2earl account. Your identity, phone, IBAN and documents will be checked again.', '2earl hesabınızla yeni bir saha görevlisi başvurusu başlatabilirsiniz. Kimliğiniz, telefonunuz, IBAN’ınız ve belgeleriniz yeniden incelenir.'))}</p><form method="post" action="/reregister"><button type="submit">${esc(L('Register again', 'Yeniden kaydol'))}</button></form></section>`
+                  ? `<section class="panel"><h2>${esc(L('Register again', 'Yeniden kaydol'))}</h2><p>${esc(L('You can start a fresh field agent application with the same sign-in. Your identity, phone, IBAN and documents will be checked again.', 'Aynı giriş bilgileriyle yeni bir saha görevlisi başvurusu başlatabilirsiniz. Kimliğiniz, telefonunuz, IBAN’ınız ve belgeleriniz yeniden incelenir.'))}</p><form method="post" action="/reregister"><button type="submit">${esc(L('Register again', 'Yeniden kaydol'))}</button></form></section>`
                   : ''
             }<p><a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p></div>`
           : `<h1>Your account is closed</h1><p class="lede">You can no longer work as an agent.</p>`;
@@ -1644,7 +1644,7 @@ const CLOSE_TEXT: Record<string, string> = {
   expired: 'Time ran out',
   released: 'Given up',
   delivered: 'In custody',
-  revoked: 'Taken back by 2earl',
+  revoked: 'Taken back by Emanet',
   rejected: 'Not accepted',
 };
 
@@ -1752,7 +1752,7 @@ const STATEMENT_NOTE = () =>
 
 export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
   const steps = `<ol class="tracker" translate="no">
-      <li>${icon('car')}<div><strong>${esc(L('You deliver', 'Teslim edersiniz'))}</strong><span>${esc(L('2earl checks your photos and the custodian’s receipt.', '2earl fotoğraflarınızı ve yediemin makbuzunu kontrol eder.'))}</span></div></li>
+      <li>${icon('car')}<div><strong>${esc(L('You deliver', 'Teslim edersiniz'))}</strong><span>${esc(L('Emanet checks your photos and the custodian’s receipt.', 'Emanet fotoğraflarınızı ve yediemin makbuzunu kontrol eder.'))}</span></div></li>
       <li>${icon('clock')}<div><strong>${esc(L('The creditor pays', 'Alacaklı öder'))}</strong><span>${esc(L('Your payment is released once the creditor has paid for the vehicle.', 'Araç için alacaklı ödeme yapınca ödemeniz serbest kalır.'))}</span></div></li>
       <li>${icon('wallet')}<div><strong>${esc(L('We pay your IBAN', 'IBAN’ınıza öderiz'))}</strong><span>${esc(L('Net of any withholding tax. Open a payment for its statement.', 'Varsa stopaj düşülmüş net tutar. Özeti için ödemeyi açın.'))}</span></div></li>
     </ol>`;
@@ -1787,7 +1787,7 @@ export function earnings(nav: Nav, e: Earnings, profile: AgentProfile): string {
          icon: icon('wallet'),
        }),
      ])}
-     ${profile.iban_verified ? '' : '<p class="error">Your IBAN hasn’t been checked yet. Payments wait until 2earl has checked it is in your name.</p>'}
+     ${profile.iban_verified ? '' : '<p class="error">Your IBAN hasn’t been checked yet. Payments wait until Emanet has checked it is in your name.</p>'}
      ${
        e.payouts.length === 0
          ? `<div class="panel empty">${scene('inbox')}<p>No payments yet.</p></div>${steps}`
@@ -2033,8 +2033,8 @@ const CATEGORY_ICON: Record<string, IconName> = {
   other: 'info',
 };
 const TICKET_STATUS: Record<Ticket['status'], [string, string]> = {
-  open: ['Waiting for 2earl', '2earl’den yanıt bekleniyor'],
-  answered: ['2earl answered', '2earl yanıtladı'],
+  open: ['Waiting for Emanet', 'Emanet’ten yanıt bekleniyor'],
+  answered: ['Emanet answered', 'Emanet yanıtladı'],
   closed: ['Closed', 'Kapandı'],
 };
 const ticketStatus = (status: Ticket['status']) => L(...TICKET_STATUS[status]);
@@ -2074,8 +2074,8 @@ export function supportList(nav: Nav, list: Ticket[], noticeText: string | null)
       title: esc(L('Help', 'Yardım')),
       lede: esc(
         L(
-          'Ask 2earl about a payment, a vehicle or your account. We answer here and send you an email to say so.',
-          '2earl’e bir ödeme, araç ya da hesabınızla ilgili soru sorun. Yanıtı burada veririz ve e-postayla haber veririz.',
+          'Ask Emanet about a payment, a vehicle or your account. We answer here and send you an email to say so.',
+          'Emanet’e bir ödeme, araç ya da hesabınızla ilgili soru sorun. Yanıtı burada veririz ve e-postayla haber veririz.',
         ),
       ),
       actions: `<a class="button" href="/support/new">${icon('plus')}<span>${esc(L('New message', 'Yeni mesaj'))}</span></a>`,
@@ -2207,7 +2207,7 @@ export function supportThread(
   noticeText: string | null,
 ): string {
   const bubble = (m: TicketThread['messages'][number]) =>
-    `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint" translate="no">${esc(m.author_kind === 'staff' ? L('2earl', '2earl') : L('You', 'Siz'))} · ${clock(m.created_at)}</p>
+    `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint" translate="no">${esc(m.author_kind === 'staff' ? L('Emanet', 'Emanet') : L('You', 'Siz'))} · ${clock(m.created_at)}</p>
        <p class="msg-body">${data(m.body)}</p>${messageFiles(t.ticket.id, m.attachments)}</li>`;
   const closed = t.ticket.status === 'closed';
   return layout(
@@ -2345,7 +2345,7 @@ export function account(
         <div><dt>${esc(L('City you work in', 'Çalıştığınız şehir'))}</dt><dd>${esc(profile.city ?? '—')}</dd></div>
         <div><dt>${esc(L('Strikes', 'İhtarlar'))}</dt><dd>${String(profile.strikes)}</dd></div>
       </dl>
-      <p class="hint" translate="no">${esc(L('Your name and city were checked when you joined.', 'Adınız ve şehriniz katılırken doğrulandı.'))} <a href="/support/new?category=account">${esc(L('Ask 2earl to change them', 'Değiştirmek için 2earl’e yazın'))}</a></p>`,
+      <p class="hint" translate="no">${esc(L('Your name and city were checked when you joined.', 'Adınız ve şehriniz katılırken doğrulandı.'))} <a href="/support/new?category=account">${esc(L('Ask Emanet to change them', 'Değiştirmek için Emanet’e yazın'))}</a></p>`,
   });
   // Before the account is active the whole application is still open, and is checked as a whole.
   const application = card({
@@ -2359,11 +2359,11 @@ export function account(
     title: 'More',
     flush: true,
     body: `<ul class="rows" translate="no">
-      <li><a class="row-link" href="/support"><span class="row-icon">${icon('mail')}</span><span class="row-text"><strong>${esc(L('Help', 'Yardım'))}</strong><span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></span></a></li>
+      <li><a class="row-link" href="/support"><span class="row-icon">${icon('mail')}</span><span class="row-text"><strong>${esc(L('Help', 'Yardım'))}</strong><span>${esc(L('Write to Emanet', 'Emanet’e yazın'))}</span></span></a></li>
       <li><a class="row-link" href="/terms"><span class="row-icon">${icon('guide')}</span><span class="row-text"><strong>${esc(L('Rules for agents', 'Görevli kuralları'))}</strong><span>${esc(L('What you may and may not do', 'Ne yapabilir, ne yapamazsınız'))}</span></span></a></li>
       <li><a class="row-link" href="/privacy"><span class="row-icon">${icon('lock')}</span><span class="row-text"><strong>${esc(L('My data', 'Verilerim'))}</strong><span>${esc(L('What Emanet holds about you; erasure', 'Emanet’in hakkınızda tuttukları; silme'))}</span></span></a></li>
       <li><a class="row-link" href="/agreement"><span class="row-icon">${icon('file')}</span><span class="row-text"><strong>${esc(L('Agreement', 'Sözleşme'))}</strong><span>${esc(L('What you agreed to', 'Kabul ettikleriniz'))}</span></span></a></li>
-      <li><a class="row-link" href="https://login.2earl.com/account"><span class="row-icon">${icon('key')}</span><span class="row-text"><strong>${esc(L('Your 2earl account', '2earl hesabınız'))}</strong><span>${esc(L('Sign-in, deleting your account', 'Giriş, hesabı silme'))}</span></span></a></li>
+      <li><a class="row-link" href="https://login.2earl.com/account"><span class="row-icon">${icon('key')}</span><span class="row-text"><strong>${esc(L('Your sign-in account', 'Giriş hesabınız'))}</strong><span>${esc(L('Sign-in, deleting your account', 'Giriş, hesabı silme'))}</span></span></a></li>
     </ul>
     <div class="card-foot"><form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`,
   });
@@ -2450,7 +2450,7 @@ export function requestsPage(
   const head = (r: AgentRequest, state: [string, string, string]) => {
     const [en, tr] = subjectName(r);
     return `<h2>${icon(r.kind === 'document' ? 'file' : 'user')}<span>${esc(L(en, tr))}</span> <span class="status ${state[2]}">${esc(L(state[0], state[1]))}</span></h2>
-       <blockquote class="asked"><span class="hint">${esc(L('2earl wrote:', '2earl’ün notu:'))}</span> ${esc(r.note)}</blockquote>`;
+       <blockquote class="asked"><span class="hint">${esc(L('Emanet wrote:', 'Emanet’in notu:'))}</span> ${esc(r.note)}</blockquote>`;
   };
   const documentForm = (r: AgentRequest) => {
     const [en, tr] = DOCUMENT_HOW[r.subject as DocumentKind];
@@ -2490,15 +2490,15 @@ export function requestsPage(
     { ...nav, quiet: true },
     `${notice(noticeText)}<div translate="no">
        <h1>${esc(L('What we need from you', 'Sizden beklenenler'))}</h1>
-       <p class="lede">${esc(L('To go on with your account, 2earl asked for the things below. Answer each one here; don’t send documents by email.', 'Hesabınızla ilgili işleme devam edebilmek için 2earl aşağıdakileri istedi. Her birini buradan yanıtlayın; belgeleri e-postayla göndermeyin.'))}</p>
+       <p class="lede">${esc(L('To go on with your account, Emanet asked for the things below. Answer each one here; don’t send documents by email.', 'Hesabınızla ilgili işleme devam edebilmek için Emanet aşağıdakileri istedi. Her birini buradan yanıtlayın; belgeleri e-postayla göndermeyin.'))}</p>
      </div>
      ${error(errorText)}
      <div translate="no">
        ${resend}
        ${open.length === 0 && waiting.length === 0 && settled.length === 0 ? `<p class="panel">${esc(L('Nothing is asked of you right now.', 'Şu an sizden bir şey beklenmiyor.'))}</p>` : ''}
        ${open.map(card).join('')}
-       ${waiting.length > 0 ? `<h2 class="group">${esc(L('Sent, waiting for 2earl', 'Gönderildi, 2earl’ün incelemesini bekliyor'))}</h2>${waiting.map((r) => quiet(r, ['Being checked', 'İnceleniyor', 'pending'])).join('')}` : ''}
-       ${settled.length > 0 ? `<details class="history"><summary>${esc(L('Earlier requests', 'Önceki talepler'))} (${String(settled.length)})</summary>${settled.map((r) => quiet(r, r.status === 'accepted' ? ['Accepted', 'Kabul edildi', 'active'] : ['Withdrawn by 2earl', '2earl geri çekti', 'cancelled'])).join('')}</details>` : ''}
+       ${waiting.length > 0 ? `<h2 class="group">${esc(L('Sent, waiting for Emanet', 'Gönderildi, Emanet’in incelemesini bekliyor'))}</h2>${waiting.map((r) => quiet(r, ['Being checked', 'İnceleniyor', 'pending'])).join('')}` : ''}
+       ${settled.length > 0 ? `<details class="history"><summary>${esc(L('Earlier requests', 'Önceki talepler'))} (${String(settled.length)})</summary>${settled.map((r) => quiet(r, r.status === 'accepted' ? ['Accepted', 'Kabul edildi', 'active'] : ['Withdrawn by Emanet', 'Emanet geri çekti', 'cancelled'])).join('')}</details>` : ''}
        <p class="hint">${esc(L('Documents are checked and then deleted; only the result is kept.', 'Belgeler incelenir ve ardından silinir; yalnızca sonuç saklanır.'))} <a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p>
      </div>`,
   );
@@ -2523,10 +2523,10 @@ export function myData(
         <li>${esc(L('Your work: the vehicles you claimed, where you reported them, the photos you took.', 'Çalışmanız: üstlendiğiniz araçlar, bildirdiğiniz konumlar, çektiğiniz fotoğraflar.'))}</li>
         <li>${esc(L('Your payments, and the accounting records the law requires for them.', 'Ödemeleriniz ve mevzuatın bunlar için zorunlu kıldığı muhasebe kayıtları.'))}</li>
       </ul>
-      <p><a href="https://login.2earl.com/account">${esc(L('Download a copy of your data from your 2earl account', 'Verilerinizin bir kopyasını 2earl hesabınızdan indirin'))}</a> · <a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p>
+      <p><a href="https://login.2earl.com/account">${esc(L('Download a copy of your data from your sign-in account', 'Verilerinizin bir kopyasını giriş hesabınızdan indirin'))}</a> · <a href="/agreement#notice">${esc(L('Privacy notice', 'Aydınlatma metni'))}</a></p>
     </div>`;
   const what = `<ul>
-      <li>${esc(L('Your personal data is removed and vehicles you hold are released. Unless your account was banned, you can register again later with your 2earl account.', 'Kişisel verileriniz kaldırılır ve üstlendiğiniz araçlar bırakılır. Hesabınız yasaklanmadıysa daha sonra 2earl hesabınızla yeniden kaydolabilirsiniz.'))}</li>
+      <li>${esc(L('Your personal data is removed and vehicles you hold are released. Unless your account was banned, you can register again later with the same sign-in.', 'Kişisel verileriniz kaldırılır ve üstlendiğiniz araçlar bırakılır. Hesabınız yasaklanmadıysa daha sonra aynı giriş bilgileriyle yeniden kaydolabilirsiniz.'))}</li>
       <li>${esc(L('Your details, documents and identity-check records are removed from our working systems.', 'Bilgileriniz, belgeleriniz ve kimlik doğrulama kayıtlarınız çalışan sistemlerimizden kaldırılır.'))}</li>
       <li>${esc(L('Payment and accounting records stay as long as the law requires (ten years).', 'Ödeme ve muhasebe kayıtları mevzuatın gerektirdiği süre (on yıl) boyunca tutulur.'))}</li>
       <li>${esc(L(`A sealed (encrypted) copy of what was removed is kept in a separate, restricted archive for at most ${String(view.archive_years)} years, only for legal obligations and possible disputes. Only an authorised administrator can open it, with a written reason, and each opening is recorded. It is destroyed when the period ends. The file of a criminal record is never kept.`, `Kaldırılan verilerin şifreli bir kopyası, yalnızca hukuki yükümlülükler ve olası uyuşmazlıklar için, ayrı ve erişimi kısıtlı bir arşivde en çok ${String(view.archive_years)} yıl saklanır. Bu arşivi yalnızca yetkili bir yönetici, gerekçe yazarak açabilir ve her erişim kaydedilir. Süre sonunda yok edilir. Adli sicil kaydı dosyası hiçbir şekilde saklanmaz.`))}</li>
@@ -2600,7 +2600,7 @@ export interface HomeData {
 function claimStep(c: MyClaim): string {
   if (c.state === 'searching') return L('Look for it', 'Aracı arayın');
   return c.under_review
-    ? L('2earl checks', '2earl kontrol eder')
+    ? L('Emanet checks', 'Emanet kontrol eder')
     : L('Upload the documents', 'Belgeleri yükleyin');
 }
 
@@ -2716,8 +2716,8 @@ export function agentHome(
   });
   const help = card({
     title: both('Questions?', 'Sorunuz mu var?'),
-    body: `<p translate="no">${esc(L('Write to 2earl about a payment, a vehicle or your account. The answer comes here and by email.', 'Bir ödeme, araç ya da hesabınız hakkında 2earl’e yazın. Yanıt burada görünür, e-postayla da bildirilir.'))}</p>
-      <p><a class="button secondary" href="/support/new" translate="no">${icon('mail')}<span>${esc(L('Write to 2earl', '2earl’e yazın'))}</span></a></p>`,
+    body: `<p translate="no">${esc(L('Write to Emanet about a payment, a vehicle or your account. The answer comes here and by email.', 'Bir ödeme, araç ya da hesabınız hakkında Emanet’e yazın. Yanıt burada görünür, e-postayla da bildirilir.'))}</p>
+      <p><a class="button secondary" href="/support/new" translate="no">${icon('mail')}<span>${esc(L('Write to Emanet', 'Emanet’e yazın'))}</span></a></p>`,
   });
   return layout(
     'Home',

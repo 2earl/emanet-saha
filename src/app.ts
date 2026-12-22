@@ -83,7 +83,7 @@ export const ERROR_TEXT: Record<string, string> = {
     'A new IBAN or way of being paid needs approval. Ask for it under Your payment details.',
   payout_change_not_pending: 'This change was already decided or withdrawn.',
   conflict_retry: 'Something else changed at the same moment. Try again.',
-  profile_locked: 'Your name, city and tax details were checked. Contact 2earl to change them.',
+  profile_locked: 'Your name, city and tax details were checked. Contact Emanet to change them.',
   profile_incomplete: 'Fill in and save your details first.',
   consents_missing:
     'Tick all three boxes to continue: the agreement, the privacy notice and the consent.',
@@ -248,7 +248,7 @@ export function createApp(now: () => number) {
       pages.problem(
         { signedIn: false },
         'Something went wrong',
-        'That didn’t work, and 2earl has been told. Try again in a moment.',
+        'That didn’t work, and we’ve been told. Try again in a moment.',
       ),
       500,
     );
@@ -387,7 +387,7 @@ export function createApp(now: () => number) {
           pages.problem(
             { signedIn: false },
             'Account deleted',
-            'This 2earl account was deleted. Sign in with another account to use Emanet Saha.',
+            'This account was deleted. Sign in with another account to use Emanet Saha.',
           ),
           403,
         );
@@ -398,7 +398,7 @@ export function createApp(now: () => number) {
           pages.problem(
             { signedIn: true },
             'Not taking applications yet',
-            'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.',
+            'Emanet is a preview: the company that will run it is still being set up, so we can’t take on field agents yet. Nothing was saved about you. Write to iletisim@emanet.dev if you want to hear when it opens.',
           ),
           403,
         );
@@ -932,7 +932,7 @@ export function createApp(now: () => number) {
           pages.problem(
             { signedIn: false },
             'Account deleted',
-            'This 2earl account was deleted. Sign in with another account to use Emanet Saha.',
+            'This account was deleted. Sign in with another account to use Emanet Saha.',
           ),
           403,
         );
@@ -942,7 +942,7 @@ export function createApp(now: () => number) {
           pages.problem(
             nav(c),
             'Not taking applications yet',
-            'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.',
+            'Emanet is a preview: the company that will run it is still being set up, so we can’t take on field agents yet. Write to iletisim@emanet.dev if you want to hear when it opens.',
           ),
           403,
         );
