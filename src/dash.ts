@@ -49,7 +49,7 @@ export function stat(o: {
 }
 
 export const stats = (items: string[]): string =>
-  `<div class="stats" style="--stats:${String(Math.min(items.length, 5))}">${items.join('')}</div>`;
+  `<div class="stats stats-n-${String(Math.max(1, Math.min(items.length, 5)))}">${items.join('')}</div>`;
 
 /** Views of one list, as tabs; the current one is marked, each may carry a count. */
 export function tabs(

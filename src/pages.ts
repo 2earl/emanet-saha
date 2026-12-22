@@ -75,6 +75,8 @@ export interface Nav {
   quiet?: boolean;
   /** Support messages 2earl answered; shown on every page except the support pages. */
   answers?: number;
+  /** Open vehicles this agent is currently holding: shown as a badge on My work. */
+  openClaims?: number;
   /** Who is signed in, for the rail: their name and city. */
   name?: string | null;
   city?: string | null;
@@ -132,7 +134,7 @@ function layout(title: string, nav: Nav, body: string): string {
         ${group('Work', 'İş')}
         ${link('home', '/home', 'home')}
         ${link('hunts', '/hunts', 'car')}
-        ${link('claims', '/claims', 'reviews')}
+        ${link('claims', '/claims', 'reviews', count(nav.openClaims))}
         ${group('Money', 'Para')}
         ${link('earnings', '/earnings', 'wallet')}
         ${group('You', 'Siz')}
@@ -163,7 +165,7 @@ function layout(title: string, nav: Nav, body: string): string {
     ? `<nav class="tabbar" aria-label="Sections">
         ${link('home', '/home', 'home')}
         ${link('hunts', '/hunts', 'car')}
-        ${link('claims', '/claims', 'reviews')}
+        ${link('claims', '/claims', 'reviews', nav.openClaims ? `<span class="dot" translate="no">${String(nav.openClaims)}</span>` : '')}
         ${link('earnings', '/earnings', 'wallet')}
         ${link('account', '/account', 'user')}
       </nav>`
@@ -771,9 +773,7 @@ function turnText(j: AgentJourney): string {
 }
 
 function callAnswerForms(j: AgentJourney): string {
-  const another = (
-    summary: string,
-  ) => `<details class="call-change"${j.phase === 'reply_call' ? '' : ''}>
+  const another = (summary: string) => `<details class="call-change">
       <summary>${esc(summary)}</summary>
       <form method="post" action="/status/call" class="stack">
         <input type="hidden" name="reply" value="another_time">
@@ -862,7 +862,8 @@ function stepText(
 
 /** The seven steps, from `from` on (the application page shows only what comes after it). */
 export function journeyList(p: AgentProfile, j: AgentJourney, from = 0): string {
-  return `<ol class="journey" translate="no"${from ? ` style="counter-reset: journey ${String(from)}"` : ''}>${j.steps
+  const cls = from ? `journey journey-from-${String(from)}` : 'journey';
+  return `<ol class="${cls}" translate="no">${j.steps
     .slice(from)
     .map((step) => {
       const owner =
@@ -1071,16 +1072,28 @@ export function hunts(
     list.length === 0
       ? emptyHunts(place)
       : `<ul class="cards">${list
-          .map(
-            (h) => `<li class="card">
-              <div class="card-head">${plate(h.plate, 'large')}<strong class="earn">${lira(h.earn_kurus)}</strong></div>
-              <p>${data([h.make, h.model, h.year === null ? '' : String(h.year), h.colour ?? ''].filter(Boolean).join(' · '))}</p>
-              <p class="hint">${h.areas.map((a) => data(`${a.district}, ${a.city}`)).join('<br>')}</p>
+          .map((h) => {
+            const specs = [h.make, h.model, h.year === null ? '' : String(h.year), h.colour ?? '']
+              .filter(Boolean)
+              .join(' · ');
+            const areas = h.areas
+              .map(
+                (a) =>
+                  `<li class="hunt-area-chip">${icon('pin')}${data(`${a.district}, ${a.city}`)}</li>`,
+              )
+              .join('');
+            return `<li class="card hunt-card" data-earn="${String(h.earn_kurus)}">
+              <div class="card-head">
+                <div class="plate-group">${plate(h.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(h.plate))}" aria-label="${attr(L(`Copy plate ${plateText(h.plate)}`, `${plateText(h.plate)} plakasını kopyala`))}" translate="no">${esc(L('Copy', 'Kopyala'))}</button></div>
+                <strong class="earn earn-pill">${lira(h.earn_kurus)}</strong>
+              </div>
+              ${specs ? `<p class="hunt-meta">${data(specs)}</p>` : ''}
+              <ul class="hunt-areas" translate="no" aria-label="${attr(L('Areas', 'Bölgeler'))}">${areas}</ul>
               <form method="post" action="/hunts/${attr(h.vehicle_id)}/claim">
                 <button type="submit">Look for this vehicle</button>
               </form>
-            </li>`,
-          )
+            </li>`;
+          })
           .join('')}</ul>`;
   return layout(
     'Vehicles',
@@ -1248,7 +1261,7 @@ export function claim(
         <strong>${PLACE_KIND[p.kind] ?? data(p.kind)}</strong>
         <p translate="no">${esc(p.address)}<br>${esc(`${p.district}, ${p.city}`)}</p>
         ${p.note ? `<p class="hint">${data(p.note)}</p>` : ''}
-        <p class="links"><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" rel="noreferrer" target="_blank">Google Maps</a> · <a href="https://maps.apple.com/?q=${q}" rel="noreferrer" target="_blank">Apple Maps</a> <button type="button" class="secondary copy-btn" data-copy="${attr(fullAddress)}">Copy</button></p>
+        <div class="links place-actions"><a class="button secondary map-link" href="https://www.google.com/maps/search/?api=1&amp;query=${q}" rel="noreferrer" target="_blank">${icon('pin')}<span>Google Maps</span></a><a class="button secondary map-link" href="https://maps.apple.com/?q=${q}" rel="noreferrer" target="_blank">${icon('pin')}<span>Apple Maps</span></a><button type="button" class="secondary copy-btn" data-copy="${attr(fullAddress)}">Copy</button></div>
       </li>`;
     })
     .join('');
@@ -1263,7 +1276,10 @@ export function claim(
   const steps =
     c.state === 'reporting'
       ? `${scene}<h2>After the police</h2>
-         <p class="hint" translate="no">${esc(L(`${String(progress.done)} of ${String(progress.total)} required documents uploaded`, `Gerekli ${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</p>
+         <div class="evidence-summary" translate="no">
+           <p class="hint">${esc(L(`${String(progress.done)} of ${String(progress.total)} required documents uploaded`, `Gerekli ${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</p>
+           <progress class="evidence-progress" max="${String(progress.total)}" value="${String(progress.done)}">${String(progress.done)} / ${String(progress.total)}</progress>
+         </div>
          <ol class="steps">${STEPS.map((s) => {
            const done = have.has(s.kind);
            return `<li class="${done ? 'done' : ''}">
@@ -1274,13 +1290,17 @@ export function claim(
          ${mine?.under_review ? '<p class="notice">Staff are checking your evidence. You’ll see the result under My work.</p>' : ''}`
       : `<div class="claim-dock"><h2>Found it?</h2>
          <p><a class="button" href="/claims/${attr(c.id)}/found">I see the vehicle</a></p></div>`;
+  const urgent = c.expires_at - now < 3 * 3600;
   return layout(
     'Vehicle',
     { ...nav, current: 'claims' },
     `${crumbs(['<a href="/claims">My work</a>', data(d.plate)])}
      ${notice(noticeText)}
      <section class="claim-head">
-       <div class="claim-head-top">${plate(d.plate, 'large')}<span class="status active" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span></div>
+       <div class="claim-head-top">
+         <div class="plate-group">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
+         <span class="status ${urgent ? 'expired' : 'active'}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>
+       </div>
        <h1>${data([d.make, d.model].filter(Boolean).join(' '))}</h1>
        <p class="hint">${data([d.year === null ? '' : String(d.year), d.colour ?? ''].filter(Boolean).join(' · '))}${d.year !== null || d.colour ? ' · ' : ''}Yours until ${clock(c.expires_at)}</p>
        ${claimStages(c.state, mine?.under_review === true)}
@@ -1311,14 +1331,25 @@ export function found(nav: Nav, d: ClaimDetails, errorText: string | null): stri
     'Report a sighting',
     { ...nav, current: 'claims' },
     `${crumbs(['<a href="/claims">My work</a>', `<a href="/claims/${attr(d.claim.id)}" translate="no">${esc(plateText(d.plate))}</a>`, 'Report a sighting'])}
-     <p>${plate(d.plate, 'large')}</p>
+     <ol class="found-steps" translate="no" aria-label="${attr(L('Sighting steps', 'Görülme adımları'))}">
+       <li class="now">${icon('camera')}<span>${esc(L('1. Photo', '1. Fotoğraf'))}</span></li>
+       <li>${icon('pin')}<span>${esc(L('2. Location', '2. Konum'))}</span></li>
+       <li>${icon('phone')}<span>${esc(L('3. Call 112', '3. 112’yi ara'))}</span></li>
+     </ol>
+     <div class="call-plate-row">${plate(d.plate, 'large')}<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(d.plate))}" translate="no">${esc(L('Copy plate', 'Plakayı kopyala'))}</button></div>
      <h1>You see the vehicle</h1>
      <p class="lede">Check the plate. Take one photo of the vehicle with its plate, here in the app. Your location is sent with it.</p>
      ${error(errorText)}
      <form method="post" action="/claims/${attr(d.claim.id)}/found" enctype="multipart/form-data" class="stack" id="sighting" data-offline>
        <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="taken_at">
        ${photoInput('pick-sighting', 'Photo of the vehicle')}
-       <p class="hint" data-location>Finding your location…</p>
+       <div class="location-box" data-location-box>
+         ${icon('pin')}
+         <div>
+           <p class="location-status" data-location role="status">Finding your location…</p>
+           <p class="hint" translate="no">${esc(L('GPS is sent automatically. If unavailable, location is read from the photo’s EXIF data. Works offline too.', 'Konum otomatik eklenir. Alınamazsa fotoğrafın EXIF verisinden okunur. Çevrimdışı da çalışır.'))}</p>
+         </div>
+       </div>
        <div><button type="submit" data-picker-submit>Send and call the police</button></div>
      </form>
      <p class="hint">Don’t touch the vehicle and don’t wait at the owner’s door.</p>`,
@@ -1378,11 +1409,16 @@ export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now
           ? (PAYOUT_TEXT[c.payout_status] ?? data(c.payout_status))
           : (CLOSE_TEXT[c.close_reason ?? ''] ?? '—');
     const open = c.closed_at === null;
+    const urgent = open && c.expires_at - now < 3 * 3600;
+    const progress = open && c.state === 'reporting' ? requiredProgress(new Set(c.evidence)) : null;
     return `<li class="card">
-      <div class="card-head">${plate(c.plate)}<span class="status${open ? ' active' : ''}">${status}</span></div>
+      <div class="card-head">
+        <div class="plate-group">${plate(c.plate)}${open && c.plate ? `<button type="button" class="secondary copy-btn copy-plate-btn" data-copy="${attr(plateText(c.plate))}" aria-label="${attr(L(`Copy plate ${plateText(c.plate)}`, `${plateText(c.plate)} plakasını kopyala`))}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>` : ''}</div>
+        <span class="status${open ? (urgent ? ' expired' : ' active') : ''}">${status}</span>
+      </div>
       <p>${data(`${c.make} ${c.model}`)}</p>
-      <p class="hint">${open ? `Until ${clock(c.expires_at)} · <span data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>` : `Since ${clock(c.closed_at ?? c.claimed_at)}`}</p>
-      ${open && c.state === 'reporting' ? `<p class="hint" translate="no">${esc(L(`${String(requiredProgress(new Set(c.evidence)).done)} of ${String(requiredProgress(new Set(c.evidence)).total)} required documents uploaded`, `Gerekli ${String(requiredProgress(new Set(c.evidence)).total)} belgeden ${String(requiredProgress(new Set(c.evidence)).done)} tanesi yüklendi`))}</p>` : ''}
+      <p class="hint">${open ? `Until ${clock(c.expires_at)} · <span class="countdown-text${urgent ? ' is-urgent' : ''}" data-expires="${String(c.expires_at)}" translate="no">${esc(timeLeft(c.expires_at, now))}</span>` : `Since ${clock(c.closed_at ?? c.claimed_at)}`}</p>
+      ${progress ? `<div class="evidence-summary" translate="no"><p class="hint">${esc(L(`${String(progress.done)} of ${String(progress.total)} required documents uploaded`, `Gerekli ${String(progress.total)} belgeden ${String(progress.done)} tanesi yüklendi`))}</p><progress class="evidence-progress" max="${String(progress.total)}" value="${String(progress.done)}">${String(progress.done)} / ${String(progress.total)}</progress></div>` : ''}
       ${!open && c.close_reason === 'rejected' && c.close_note ? `<p class="hint">Why it wasn’t accepted: ${data(c.close_note)}</p>` : ''}
       ${open ? `<p><a class="button" href="/claims/${attr(c.id)}">${c.state === 'reporting' ? 'Upload documents' : 'Continue'}</a></p>` : ''}
     </li>`;
@@ -1395,9 +1431,9 @@ export function claims(nav: Nav, list: MyClaim[], noticeText: string | null, now
        list.length === 0
          ? `<div class="panel empty">${scene('plate')}<p>Nothing yet. <a href="/hunts">Find a vehicle</a>.</p></div>`
          : (() => {
-             const now = list.filter((c) => c.closed_at === null);
+             const openList = list.filter((c) => c.closed_at === null);
              const before = list.filter((c) => c.closed_at !== null);
-             return `${now.length ? `<h2 class="section-title" translate="no">${esc(L('Now', 'Şimdi'))} <span class="count">${String(now.length)}</span></h2><ul class="cards">${now.map(row).join('')}</ul>` : ''}${before.length ? `<h2 class="section-title" translate="no">${esc(L('Earlier', 'Önceki'))} <span class="count">${String(before.length)}</span></h2><ul class="cards">${before.map(row).join('')}</ul>` : ''}`;
+             return `${openList.length ? `<h2 class="section-title" translate="no">${esc(L('Now', 'Şimdi'))} <span class="count">${String(openList.length)}</span></h2><ul class="cards">${openList.map(row).join('')}</ul>` : ''}${before.length ? `<h2 class="section-title" translate="no">${esc(L('Earlier', 'Önceki'))} <span class="count">${String(before.length)}</span></h2><ul class="cards">${before.map(row).join('')}</ul>` : ''}`;
            })()
      }`,
   );
@@ -1519,7 +1555,7 @@ function documentAsk(
       <p>${esc(L(`Issue ${kind} to Emanet with these amounts, then enter its number here. Without it the payment can’t be sent.`, `Emanet adına bu tutarlarla ${kind} düzenleyin, sonra numarasını buraya girin. Belge olmadan ödeme gönderilemez.`))}</p>
       ${
         billTo
-          ? `<dl class="facts"><dt>${esc(L('Bill to', 'Alıcı'))}</dt><dd>${data(billTo.name)}</dd><dt>${esc(L('Address', 'Adres'))}</dt><dd>${data(billTo.address)}</dd><dt>${esc(L('Tax office and number', 'Vergi dairesi ve no'))}</dt><dd>${data(`${billTo.taxOffice} · ${billTo.vkn}`)}</dd>
+          ? `<dl class="facts"><dt>${esc(L('Bill to', 'Alıcı'))}</dt><dd>${data(billTo.name)}</dd><dt>${esc(L('Address', 'Adres'))}</dt><dd>${data(billTo.address)}</dd><dt>${esc(L('Tax office and number', 'Vergi dairesi ve no'))}</dt><dd>${data(`${billTo.taxOffice} · ${billTo.vkn}`)} <button type="button" class="secondary copy-btn" data-copy="${attr(billTo.vkn)}">${esc(L('Copy VKN', 'VKN kopyala'))}</button></dd>
              <dt>${esc(L('Fee before VAT', 'KDV hariç bedel'))}</dt><dd>${lira(p.gross_kurus)}</dd>
              <dt>${esc(L('VAT', 'KDV'))}</dt><dd>${lira(p.kdv_kurus ?? 0)}</dd>
              ${p.withholding_kurus > 0 ? `<dt>${esc(L('Income tax withheld', 'Gelir vergisi stopajı'))}</dt><dd>${lira(p.withholding_kurus)}${p.withholding_basis ? ` (${data(p.withholding_basis)})` : ''}</dd>` : ''}
@@ -1563,7 +1599,7 @@ export function statement(
        ${row(L('Status', 'Durum'), PAYOUT_TEXT[p.status] ?? data(p.status))}
        ${row(L('Created', 'Oluşturuldu'), data(day(p.created_at)))}
        ${row(L('Last change', 'Son değişiklik'), data(day(p.updated_at)))}
-       ${row(L('Reference', 'Referans'), data(p.id))}
+       ${row(L('Reference', 'Referans'), `${data(p.id)} <button type="button" class="secondary copy-btn noprint" data-copy="${attr(p.id)}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>`)}
      </dl></div>
      ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error) : ''}
      ${p.document_kind === 'gider_pusulasi' && p.document_no ? `<p class="noprint" translate="no"><a class="button secondary" href="/earnings/${attr(p.id)}/gider-pusulasi">${esc(L('Your copy of the gider pusulası', 'Gider pusulası nüshanız'))}</a></p>` : ''}
@@ -1810,7 +1846,7 @@ export function supportThread(
 ): string {
   const bubble = (m: TicketThread['messages'][number]) =>
     `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint" translate="no">${esc(m.author_kind === 'staff' ? L('2earl', '2earl') : L('You', 'Siz'))} · ${clock(m.created_at)}</p>
-       <p style="white-space:pre-wrap">${data(m.body)}</p>${messageFiles(t.ticket.id, m.attachments)}</li>`;
+       <p class="msg-body">${data(m.body)}</p>${messageFiles(t.ticket.id, m.attachments)}</li>`;
   const closed = t.ticket.status === 'closed';
   return layout(
     t.ticket.subject,

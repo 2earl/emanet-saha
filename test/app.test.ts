@@ -808,7 +808,8 @@ describe('the video call, agreed both ways', () => {
   it('shows on the application what comes after it', async () => {
     const cookie = await signIn('returned-8');
     const page = await (await request('/apply', { headers: { Cookie: cookie } })).text();
-    expect(page).toContain('style="counter-reset: journey 4"');
+    expect(page).toContain('class="journey journey-from-4"');
+    expect(page).not.toContain('style="');
     expect(page).toContain('We check your documents');
   });
 });
@@ -978,5 +979,58 @@ describe('one language and one sign-out screen for every 2earl app', () => {
     const next = await request('/', { headers: { Cookie: cookie } });
     expect(next.headers.get('Content-Language')).toBe('tr');
     expect(next.headers.getSetCookie().join()).toContain('__Host-lang=tr');
+  });
+});
+
+describe('field-ready UX and strict CSP compliance', () => {
+  it('renders zero inline style attributes across active agent pages and support threads', async () => {
+    await coreHooks().testReset();
+    const cookie = await signIn('active-1');
+    const created = await post('/support/new', cookie, {
+      subject: 'CSP check',
+      category: 'other',
+      message: 'Line 1\nLine 2',
+    });
+    const threadPath = created.headers.get('Location') ?? '/support';
+
+    for (const path of ['/home', '/hunts', '/claims', '/earnings', '/account', threadPath]) {
+      const html = await (await request(path, { headers: { Cookie: cookie } })).text();
+      expect(html, `${path} must not emit inline style="..."`).not.toMatch(/\sstyle="/);
+    }
+    const threadHtml = await (await request(threadPath, { headers: { Cookie: cookie } })).text();
+    expect(threadHtml).toContain('class="msg-body"');
+    const homeHtml = await (await request('/home', { headers: { Cookie: cookie } })).text();
+    expect(homeHtml).toContain('class="stats stats-n-4"');
+  });
+
+  it('shows reward data, plate copy buttons, active claim badges, and roadside sighting steps', async () => {
+    await coreHooks().testReset();
+    const cookie = await signIn('active-1');
+
+    const huntsHtml = await (await request('/hunts', { headers: { Cookie: cookie } })).text();
+    expect(huntsHtml).toContain('class="card hunt-card" data-earn="');
+    expect(huntsHtml).toContain('class="secondary copy-btn copy-plate-btn"');
+    expect(huntsHtml).toContain('class="hunt-area-chip"');
+
+    const claimRes = await post('/hunts/v-1/claim', cookie, {});
+    const claimPath = claimRes.headers.get('Location') ?? '';
+    expect(claimPath).toMatch(/^\/claims\//);
+
+    const claimHtml = await (await request(claimPath, { headers: { Cookie: cookie } })).text();
+    expect(claimHtml).toContain('Copy plate');
+    expect(claimHtml).toContain('class="links place-actions"');
+
+    // Invalid evidence kind returns the localized invalid_kind message
+    const badKind = await post(`${claimPath}/evidence`, cookie, { kind: 'bogus' });
+    expect(badKind.status).toBe(422);
+    expect(await badKind.text()).toContain('Choose which document the photo shows.');
+
+    // Sighting page shows 3-step micro-banner and GPS/EXIF location box
+    const foundHtml = await (
+      await request(`${claimPath}/found`, { headers: { Cookie: cookie } })
+    ).text();
+    expect(foundHtml).toContain('class="found-steps"');
+    expect(foundHtml).toContain('class="location-box" data-location-box');
+    expect(foundHtml).not.toMatch(/\sstyle="/);
   });
 });
