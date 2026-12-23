@@ -1927,7 +1927,8 @@ export function statement(
        ${row(L('Status', 'Durum'), PAYOUT_TEXT[p.status] ?? data(p.status))}
        ${row(L('Created', 'Oluşturuldu'), data(day(p.created_at)))}
        ${row(L('Last change', 'Son değişiklik'), data(day(p.updated_at)))}
-       ${row(L('Reference', 'Referans'), `${data(p.id)} <button type="button" class="secondary copy-btn noprint" data-copy="${attr(p.id)}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>`)}
+       ${p.bank_ref ? row(L('Bank reference', 'Banka referansı'), `${data(p.bank_ref)} <button type="button" class="secondary copy-btn noprint" data-copy="${attr(p.bank_ref)}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>`) : ''}
+       ${row(L('Emanet payment number', 'Emanet ödeme numarası'), `${data(p.id)} <button type="button" class="secondary copy-btn noprint" data-copy="${attr(p.id)}" translate="no">${esc(L('Copy', 'Kopyala'))}</button>`)}
      </dl></div>
      ${p.document_kind === 'e_smm' || p.document_kind === 'e_fatura' ? documentAsk(p, billTo, error, profile.tax_class) : ''}
      ${p.document_kind === 'gider_pusulasi' && p.document_no ? `<p class="noprint" translate="no"><a class="button secondary" href="/earnings/${attr(p.id)}/gider-pusulasi">${esc(L('Your copy of the gider pusulası', 'Gider pusulası nüshanız'))}</a></p>` : ''}
@@ -1984,7 +1985,7 @@ export function earningsCsv(e: Earnings): string {
   const day = (unix: number) =>
     new Date(unix * 1000).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
   const head = [
-    L('Reference', 'Referans'),
+    L('Emanet payment number', 'Emanet ödeme numarası'),
     L('Vehicle', 'Araç'),
     L('Gross TRY', 'Brüt TL'),
     L('Withholding TRY', 'Stopaj TL'),
@@ -1996,6 +1997,7 @@ export function earningsCsv(e: Earnings): string {
     L('Withholding article', 'Stopaj maddesi'),
     L('Document', 'Belge'),
     L('Document number', 'Belge numarası'),
+    L('Bank reference', 'Banka referansı'),
   ];
   const documents: Record<string, string> = {
     gider_pusulasi: 'Gider pusulası',
@@ -2016,6 +2018,7 @@ export function earningsCsv(e: Earnings): string {
       cell(p.withholding_basis ?? ''),
       cell(documents[p.document_kind ?? ''] ?? ''),
       cell(p.document_no ?? ''),
+      cell(p.bank_ref ?? ''),
     ].join(';'),
   );
   return `\uFEFF${[head.map(cell).join(';'), ...lines].join('\r\n')}\r\n`;

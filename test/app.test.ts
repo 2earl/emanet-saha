@@ -706,6 +706,11 @@ describe('finding a vehicle', () => {
       await request('/earnings/po-gp', { headers: { Cookie: cookie } })
     ).text();
     expect(gpStatement).toContain('/earnings/po-gp/gider-pusulasi');
+    // The bank's reference is the one Merkez shows; Emanet's own number is named apart from it.
+    expect(gpStatement).toContain('Bank reference');
+    expect(gpStatement).toContain('EFT-2026-000777');
+    expect(gpStatement).toContain('Emanet payment number');
+    expect(statement).not.toContain('Bank reference');
     const gp = await (
       await request('/earnings/po-gp/gider-pusulasi', { headers: { Cookie: cookie } })
     ).text();
@@ -744,7 +749,7 @@ describe('finding a vehicle', () => {
     expect(csv.headers.get('Content-Disposition')).toContain('attachment');
     const body = await csv.text();
     expect(body).toContain('"po-1";"06AB123";5000,00;0,00;5000,00;"Paid"');
-    expect(body).toContain(';"GVK 94/2-b";"Gider pusulası";"GP-2026-000004"');
+    expect(body).toContain(';"GVK 94/2-b";"Gider pusulası";"GP-2026-000004";"EFT-2026-000777"');
     expect((await request('/earnings.csv')).status).toBe(302);
   });
 
