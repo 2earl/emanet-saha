@@ -128,7 +128,13 @@ const SECTION_NAME: Record<Section, [string, string]> = {
  * rail on the left and a top bar; on a phone an app bar with Help and Account, and the five tabs
  * under the thumb.
  */
-function layout(title: string, nav: Nav, body: string): string {
+function layout(
+  title: string,
+  nav: Nav,
+  body: string,
+  /** The page is a document: on paper only its article, as an A4 sheet (public/document-print.css). */
+  document = false,
+): string {
   const name = (key: Section) => esc(L(...SECTION_NAME[key]));
   const count = (n: number | undefined) =>
     n ? ` <span class="count" translate="no">${String(n)}</span>` : '';
@@ -192,7 +198,7 @@ function layout(title: string, nav: Nav, body: string): string {
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)">
 <title>${esc(title)} · Emanet Saha</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css">${document ? '\n<link rel="stylesheet" href="/document-print.css" media="print">' : ''}
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="/app.js" defer></script>
@@ -1943,10 +1949,13 @@ export function giderPusulasiCopy(nav: Nav, d: PayoutDocumentView): string {
   const rate = `%${(d.withholding_bp / 100).toLocaleString('tr-TR')}`;
   const issuer = d.bill_to;
   return layout(
-    'Gider pusulası',
+    // Also the file name a browser suggests for the PDF.
+    `Gider pusulası ${d.document_no ?? ''}`.trim(),
     { ...nav, current: 'earnings' },
     `<div translate="no" lang="tr">${crumbs(['<a href="/earnings">Kazançlar</a>', `<a href="/earnings/${attr(d.id)}">Ödeme özeti</a>`, 'Gider pusulası'])}
+     <p class="noprint" lang="${currentLocale()}"><button type="button" data-print>${icon('print')}<span>${esc(L('Print or save as PDF', 'Yazdır veya PDF kaydet'))}</span></button></p>
      <article class="panel print-doc">
+       <div class="print-brand" aria-hidden="true">${MARK}<span>Emanet</span></div>
        <h1>GİDER PUSULASI <small>(görevli nüshası)</small></h1>
        <p><strong>No:</strong> ${data(d.document_no ?? '—')} · <strong>Tarih:</strong> ${data(d.document_at ? dateText(d.document_at) : '—')}</p>
        <dl class="facts">
@@ -1958,8 +1967,8 @@ export function giderPusulasiCopy(nav: Nav, d: PayoutDocumentView): string {
          <dt>Ödenen net tutar</dt><dd><strong>${tl(d.net_kurus)}</strong></dd>
        </dl>
        <p class="hint">Vergi Usul Kanunu’nun 234. maddesine göre, vergi mükellefi olmayan kişiden alınan hizmet için Emanet tarafından düzenlenmiştir. Kesilen stopajı Emanet beyan eder ve öder. T.C. kimlik numaranızı ve imzanızı taşıyan nüsha Emanet’te kalır.</p>
-     </article>
-     <p class="hint noprint">Saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.</p></div>`,
+     </article></div>`,
+    true,
   );
 }
 

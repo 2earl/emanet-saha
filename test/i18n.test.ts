@@ -107,6 +107,7 @@ describe('Turkish', () => {
     await get('/claims', agent);
     await get('/earnings', agent);
     await get('/earnings/po-1', agent);
+    await get('/earnings/po-gp/gider-pusulasi', agent);
     await get('/earnings.csv', agent);
     await get('/support', agent);
     await get('/support/new', agent);

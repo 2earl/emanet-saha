@@ -1644,3 +1644,10 @@
     })
     .catch(() => {});
 })();
+
+// Print buttons (data-print): the CSP allows no inline handlers.
+(() => {
+  document.addEventListener('click', (event) => {
+    if (event.target.closest?.('button[data-print]')) window.print();
+  });
+})();
