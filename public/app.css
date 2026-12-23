@@ -7295,3 +7295,8 @@ button.copy-icon.copied .icon + .icon {
     clip-path: inset(50%);
   }
 }
+
+/* The mark at the head of a printed document: only on paper (public/document-print.css). */
+.print-brand {
+  display: none;
+}

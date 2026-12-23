@@ -1,0 +1,128 @@
+/*
+ * A document on paper: the gider pusulası (src/pages.ts). Loaded with media="print" by that page
+ * only, because @page applies to the whole page it is loaded in.
+ *
+ * The paper's margin is zero so the browser has no room for its own address and date lines; the
+ * margins people see are the article's padding.
+ */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+/* The page's columns, full-height frame and room for the tabs would push text to a second sheet. */
+html,
+body.shell,
+.frame,
+main#main {
+  display: block !important;
+  width: auto !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #fff !important;
+}
+
+/* Only the document: not the rail, bars, tabs, banners or breadcrumbs. */
+body.shell > :not(.frame),
+.frame > :not(main),
+main#main > :not(:has(.print-doc)),
+main#main > div > :not(.print-doc) {
+  display: none !important;
+}
+
+/* Black on white, whichever theme is chosen: the colours are set here, not on :root. */
+.print-doc {
+  --ink: #1c1b1f;
+  --muted: #5c5a60;
+  --rule: #d9d8dc;
+  color-scheme: light;
+  margin: 0;
+  padding: 16mm;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 10.5pt;
+  line-height: 1.45;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-doc .print-brand {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  margin-bottom: 9mm;
+  padding-bottom: 6mm;
+  border-bottom: 0.6mm solid #f15a24;
+  font-family: var(--display);
+  font-size: 17pt;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.print-doc .print-brand svg {
+  width: 10mm;
+  height: 10mm;
+}
+
+.print-doc h1 {
+  margin: 0 0 2mm;
+  font-size: 17pt;
+  line-height: 1.2;
+}
+
+.print-doc h1 small {
+  color: var(--muted);
+  font-size: 11pt;
+  font-weight: 400;
+}
+
+.print-doc p {
+  margin: 0;
+}
+
+/* Label and value side by side, one ruled line each. */
+.print-doc dl.facts {
+  display: grid;
+  grid-template-columns: 48mm 1fr;
+  gap: 0;
+  margin: 7mm 0;
+  border-top: 0.35mm solid var(--ink);
+}
+
+.print-doc dl.facts dt,
+.print-doc dl.facts dd {
+  margin: 0;
+  padding: 2.6mm 0;
+  border-bottom: 0.2mm solid var(--rule);
+  font-size: inherit;
+}
+
+.print-doc .hint {
+  color: var(--muted);
+  font-size: 8.5pt;
+}
+
+/* The plate is a word in the sentence here, not a picture of a plate. */
+.print-doc .plate {
+  display: inline;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.print-doc .plate::before {
+  content: none;
+}
+
+.print-doc .plate span {
+  padding: 0;
+}

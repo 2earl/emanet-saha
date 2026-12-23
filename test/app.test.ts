@@ -712,6 +712,11 @@ describe('finding a vehicle', () => {
     expect(gp).toContain('GİDER PUSULASI');
     expect(gp).toContain('GP-2026-000004');
     expect(gp).toContain('GVK 94/2-b');
+    // Printed from the page itself, as an A4 sheet; no other page gets that stylesheet.
+    expect(gp).toContain('data-print');
+    expect(gp).toContain('href="/document-print.css" media="print"');
+    expect(gp).toContain('<title>Gider pusulası GP-2026-000004 · Emanet Saha</title>');
+    expect(gpStatement).not.toContain('document-print.css');
     expect(
       (await request('/earnings/po-2/gider-pusulasi', { headers: { Cookie: cookie } })).status,
     ).toBe(404);
