@@ -198,6 +198,8 @@ export interface Earnings {
     document_kind?: 'gider_pusulasi' | 'e_smm' | 'e_fatura' | null;
     document_no?: string | null;
     document_at?: number | null;
+    /** The bank's reference for the transfer, as Merkez shows it; absent before core has it. */
+    bank_ref?: string | null;
   }[];
   pending_kurus: number;
   paid_kurus: number;

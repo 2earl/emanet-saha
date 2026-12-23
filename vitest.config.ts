@@ -391,7 +391,7 @@ export class FieldApi extends WorkerEntrypoint {
     return ok({ payouts: [{ id: 'po-1', plate: '06AB123', gross_kurus: 500000, withholding_kurus: 0,
       net_kurus: 500000, status: 'sent', created_at: now() - 86400, updated_at: now() - 3600 },
       { id: 'po-gp', plate: '06AB125', gross_kurus: 500000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
-        net_kurus: 400000, status: 'sent', document_kind: 'gider_pusulasi', document_no: 'GP-2026-000004', created_at: now() - 86400, updated_at: now() - 3600 },
+        net_kurus: 400000, status: 'sent', document_kind: 'gider_pusulasi', document_no: 'GP-2026-000004', bank_ref: 'EFT-2026-000777', created_at: now() - 86400, updated_at: now() - 3600 },
       { id: 'po-2', plate: '06AB124', gross_kurus: 500000, kdv_kurus: 100000, withholding_kurus: 100000, withholding_basis: 'GVK 94/2-b',
         net_kurus: 500000, status: 'ready', document_kind: 'e_smm', document_no: s.docs?.get('po-2') ?? null, created_at: now() - 86400, updated_at: now() - 3600 }],
       pending_kurus: 500000, paid_kurus: 500000,
